@@ -1,0 +1,12 @@
+# scan output (may contain personal paths/hashes; never commit)
+/report*.json
+/report*.html
+pcg-report*.json
+pcg-report*.html
+*.quarantine
+
+# tooling
+node_modules/
+.playwright-mcp/
+.DS_Store
+Thumbs.db

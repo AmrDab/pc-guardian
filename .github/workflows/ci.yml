@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint PowerShell (errors fail the build)
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $r = Invoke-ScriptAnalyzer -Path pc-guardian/scripts/windows -Recurse -Severity Error
+          $r | Format-Table -AutoSize
+          if ($r) { exit 1 }
+
+      - name: Pester tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          Install-Module Pester -MinimumVersion 5.5 -Force -SkipPublisherCheck -Scope CurrentUser
+          Import-Module Pester -MinimumVersion 5.5
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests/windows'
+          $c.Run.Exit = $true
+          $c.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $c
+
+      - name: Full scan smoke test
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File pc-guardian/scripts/windows/scan.ps1 -OutFile report.json -Html report.html
+          $r = Get-Content report.json -Raw | ConvertFrom-Json
+          $r.summary | Format-List
+          $r.findings | ForEach-Object { "$($_.severity) [$($_.category)] $($_.title)" }
+          if ($r.meta.platform -ne 'windows') { exit 1 }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: MCP server tests
+        run: node --test tests/mcp/test.mjs
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax check (bash -n)
+        run: |
+          for f in pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh pc-guardian/scripts/macos/*.sh tests/unix/*.sh; do
+            bash -n "$f" || exit 1
+          done
+          echo "macOS ships bash $(/bin/bash -c 'echo $BASH_VERSION')"
+
+      - name: ShellCheck
+        if: runner.os == 'Linux'
+        run: shellcheck -S warning pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh pc-guardian/scripts/macos/*.sh tests/unix/*.sh
+
+      - name: Linux tests
+        if: runner.os == 'Linux'
+        run: bash tests/unix/linux.sh
+
+      - name: macOS tests (system bash 3.2)
+        if: runner.os == 'macOS'
+        run: /bin/bash tests/unix/macos.sh
+
+      - name: Full scan smoke test
+        run: |
+          os=linux; [ "$(uname -s)" = Darwin ] && os=macos
+          bash "pc-guardian/scripts/$os/scan.sh" --out report.json --html report.html
+          node -e "const r=JSON.parse(require('fs').readFileSync('report.json','utf8')); console.log(r.summary); r.findings.forEach(f=>console.log(f.severity,'['+f.category+']',f.title)); if(r.meta.platform!==process.argv[1]) process.exit(1)" "$os"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: MCP server tests
+        run: node --test tests/mcp/test.mjs

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>pc-guardian report</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1f; --muted:#6b6b70; --line:#e3e3e0;
+          --high:#c62828; --medium:#d97706; --low:#2563eb; --info:#6b7280; --ok:#15803d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121214; --card:#1c1c1f; --fg:#ececee; --muted:#9a9aa2; --line:#2c2c31;
+            --high:#f87171; --medium:#fbbf24; --low:#60a5fa; --info:#9ca3af; --ok:#4ade80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .verdict { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 16px 0; }
+  .verdict strong { font-size: 18px; }
+  .counts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .pill { border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; color: #fff; }
+  .high { background: var(--high); } .medium { background: var(--medium); } .low { background: var(--low); } .info { background: var(--info); }
+  .finding { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--info); border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
+  .finding.sev-high { border-left-color: var(--high); } .finding.sev-medium { border-left-color: var(--medium); } .finding.sev-low { border-left-color: var(--low); }
+  .finding h3 { font-size: 15px; margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .finding p { margin: 4px 0; }
+  .fix { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+  details { margin-top: 6px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 6px 0 0; }
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  th { color: var(--muted); font-weight: 600; }
+  .ok { color: var(--ok); font-weight: 600; }
+  ul.skipped { margin: 6px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main id="app"><noscript>This report needs JavaScript to display. The raw data is inside this file.</noscript></main>
+<script>
+const R = /*__PCG_REPORT__*/null;
+(function () {
+  const app = document.getElementById('app');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = String(text); return e; };
+  if (!R) { app.appendChild(el('p', '', 'No report data.')); return; }
+  const m = R.meta || {}, s = R.summary || {};
+  app.appendChild(el('h1', '', 'Security check-up'));
+  app.appendChild(el('div', 'muted', [m.os, m.time && ('scanned ' + m.time.replace('T', ' ')), m.duration_sec + ' s', m.admin ? 'as administrator' : 'without admin rights', 'pc-guardian ' + (m.version || '')].filter(Boolean).join(' · ')));
+
+  const v = el('div', 'verdict');
+  const verdict = s.high ? s.high + ' serious issue' + (s.high > 1 ? 's' : '') + ' to look at now'
+    : s.medium ? 'Nothing serious found, ' + s.medium + ' thing' + (s.medium > 1 ? 's' : '') + ' worth checking'
+    : 'No problems found';
+  const st = el('strong', s.high ? '' : (s.medium ? '' : 'ok'), verdict); v.appendChild(st);
+  const counts = el('div', 'counts');
+  ['high', 'medium', 'low', 'info'].forEach(k => { if (s[k]) counts.appendChild(el('span', 'pill ' + k, s[k] + ' ' + k)); });
+  v.appendChild(counts);
+  v.appendChild(el('p', 'muted', 'A surface scan can find common threats and risky settings, but cannot prove a computer is clean.'));
+  app.appendChild(v);
+
+  if ((R.skipped || []).length) {
+    app.appendChild(el('h2', '', 'Not checked'));
+    const ul = el('ul', 'skipped'); R.skipped.forEach(x => ul.appendChild(el('li', '', x))); app.appendChild(ul);
+  }
+
+  app.appendChild(el('h2', '', 'Findings'));
+  if (!(R.findings || []).length) app.appendChild(el('p', 'ok', 'Nothing to report.'));
+  (R.findings || []).forEach(f => {
+    const c = el('div', 'finding sev-' + f.severity);
+    const h = el('h3'); h.appendChild(el('span', 'pill ' + f.severity, f.severity)); h.appendChild(el('span', '', f.title)); c.appendChild(h);
+    c.appendChild(el('div', 'muted', f.id + ' · ' + f.category));
+    if (f.why) c.appendChild(el('p', '', f.why));
+    if (f.suggested_fix) c.appendChild(el('div', 'fix', f.suggested_fix));
+    if (f.evidence && Object.keys(f.evidence).length) {
+      const d = el('details'); d.appendChild(el('summary', '', 'Evidence')); d.appendChild(el('pre', '', JSON.stringify(f.evidence, null, 2))); c.appendChild(d);
+    }
+    app.appendChild(c);
+  });
+
+  const inv = R.inventory || {};
+  const names = Object.keys(inv).filter(k => inv[k] !== null && inv[k] !== undefined);
+  if (names.length) app.appendChild(el('h2', '', 'What was looked at'));
+  names.forEach(k => {
+    const val = inv[k];
+    const d = el('details'); const n = Array.isArray(val) ? ' (' + val.length + ')' : '';
+    d.appendChild(el('summary', '', k.replace(/_/g, ' ') + n));
+    if (Array.isArray(val) && val.length && typeof val[0] === 'object' && val[0] !== null) {
+      const cols = [...new Set(val.flatMap(o => Object.keys(o || {})))].slice(0, 8);
+      const w = el('div', 'table-wrap'), t = el('table'), tr = el('tr');
+      cols.forEach(cn => tr.appendChild(el('th', '', cn))); t.appendChild(tr);
+      val.forEach(o => { const r = el('tr'); cols.forEach(cn => { const x = o ? o[cn] : ''; r.appendChild(el('td', '', x === null || x === undefined ? '' : (typeof x === 'object' ? JSON.stringify(x) : x))); }); t.appendChild(r); });
+      w.appendChild(t); d.appendChild(w);
+    } else {
+      d.appendChild(el('pre', '', JSON.stringify(val, null, 2)));
+    }
+    app.appendChild(d);
+  });
+  app.appendChild(el('p', 'muted', 'File names, command lines and other evidence come from the scanned computer and are shown as plain text.'));
+})();
+</script>
+</body>
+</html>
