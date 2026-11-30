@@ -351,7 +351,14 @@ brand_match() {
             [ -n "$t" ] || continue
             case "$bid" in "$t"*) hit=1 ;; esac
         done
-        if [ $hit -eq 1 ]; then BR_NAME="$name"; BR_TEAMS="$teams"; return 0; fi
+        if [ $hit -eq 1 ]; then
+            BR_NAME="$name"; BR_TEAMS="$teams"; BR_OFFICIAL_UNSIGNED=0
+            # Official builds that genuinely ship without a developer signature.
+            case "$bid|$norm" in
+                com.google.chrome.for.testing* | *" chrome for testing "* | com.microsoft.powershell* | *"| powershell ") BR_OFFICIAL_UNSIGNED=1 ;;
+            esac
+            return 0
+        fi
     done <<EOF
 $BRANDS
 EOF
@@ -367,6 +374,10 @@ brand_verdict() {
     case "$SIG_STATUS" in
         unsigned | adhoc | unknown)
             pcg_has codesign || [ "$SIG_STATUS" != unknown ] || return
+            if [ "${BR_OFFICIAL_UNSIGNED:-0}" = 1 ]; then
+                echo "low|is an official $BR_NAME build that ships without a developer signature ($(sig_desc))|Chrome for Testing and the PowerShell launcher are published unsigned/ad-hoc signed. A name can be copied, so confirm it came from the official source (Google's Chrome for Testing downloads, github.com/PowerShell)."
+                return
+            fi
             echo "high|claims to be $BR_NAME but is not signed by a known developer ($(sig_desc))|Genuine $BR_NAME for Mac is signed with its developer certificate and notarized by Apple. An unsigned copy using the name is a typical fake app or trojanised installer." ;;
         signed)
             [ -n "$BR_TEAMS" ] || return

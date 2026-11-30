@@ -879,7 +879,8 @@ if ($Checks -contains 'programs') {
         $brand = $Brands | Where-Object { $_.Field -ne 'company' -and $a.DisplayName -match $_.Match } | Select-Object -First 1
         if (-not $brand) { continue }
         $ev = [ordered]@{ name = $a.DisplayName; publisher = $a.Publisher; installed = $a.InstallDate; location = $a.InstallLocation; uninstall = $a.UninstallString }
-        if ($icon -and $icon -match '\.exe$' -and (Test-Path -LiteralPath $icon)) {
+        # Uninstallers are often generated at install time and never signed, so they say nothing about the app.
+        if ($icon -and $icon -match '\.exe$' -and $icon -notmatch '(?i)\\(unins[^\\]*|uninstall[^\\]*|helper)\.exe$' -and (Test-Path -LiteralPath $icon)) {
             $sig = Get-Sig $icon
             if ($sig.Status -ne 'Valid' -or ($sig.Signer -notmatch $brand.Signer -and $sig.Signer -notmatch 'O=Microsoft')) {
                 $ev.file = Get-FileFacts $icon
