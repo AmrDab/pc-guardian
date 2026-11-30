@@ -162,10 +162,13 @@ check "unknown check is rejected (exit 2)" [ $? -eq 2 ]
 # ------------------------------------------------------------------ processes
 echo "== processes: program from /tmp, then deleted while running"
 if cp /bin/sleep "$BIN" 2>/dev/null && chmod +x "$BIN"; then
-    (exec -a sleep "$BIN" 300) &
+    "$BIN" 300 &
     SPID=$!
     sleep 1
-    if [ -d "/proc/$SPID" ] && [ "$(readlink "/proc/$SPID/exe")" = "$BIN" ]; then
+    EXE="$(readlink "/proc/$SPID/exe" 2>/dev/null)"
+    echo "   started PID $SPID, /proc exe -> ${EXE:-<none>}"
+    # readlink resolves symlinks (e.g. /tmp -> /private/tmp style setups), so compare resolved paths
+    if [ -d "/proc/$SPID" ] && [ "$EXE" = "$(readlink -f "$BIN")" ]; then
         R3="$TMP/r3.json"
         bash "$LNX/scan.sh" --checks processes --out "$R3" >/dev/null 2>&1
         check "processes JSON is valid" valid_json "$R3"

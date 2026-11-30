@@ -599,16 +599,26 @@ check_cron() {
             [ -f "$f" ] && [ -r "$f" ] || continue
             case "${f##*/}" in .placeholder | *.dpkg-* | *.rpm*) continue ;; esac
             hit=0
+            local pkg=""
+            pkg="$(pkg_owner "$f" 2>/dev/null)" || pkg=""
             while IFS= read -r line || [ -n "$line" ]; do
                 t="${line#"${line%%[![:space:]]*}"}"
                 [ -z "$t" ] || [[ $t == \#* ]] && continue
                 risk_of "$t"
                 if [[ $RISK == strong\|* ]]; then
                     hit=1
-                    pcg_finding persistence high "Script /etc/cron.$per/${f##*/} ${RISK#*|}" \
-                        "Scripts in /etc/cron.$per run automatically as root every ${per%ly}. This line ${RISK#*|}, which is rarely legitimate." \
-                        "Quarantine the script (needs sudo): $REM --action quarantine --path $(sq "$f")" \
-                        "$(pcg_obj file "$f" line "$line")"
+                    if [ -n "$pkg" ]; then
+                        # Vendor repo-setup scripts (Chrome, Edge, VS Code...) decode their signing key with base64.
+                        pcg_finding persistence low "Script /etc/cron.$per/${f##*/} (from package $pkg) ${RISK#*|}" \
+                            "It belongs to the installed package '$pkg'. Browser and editor packages ship scripts like this to keep their update source and signing key in place. Only a concern if the file was changed after install." \
+                            "Check it matches the package: sudo dpkg --verify $pkg (Debian/Ubuntu) or sudo rpm -V $pkg (Fedora/RHEL); no output = unchanged." \
+                            "$(pcg_obj file "$f" package "$pkg" line "$line")"
+                    else
+                        pcg_finding persistence high "Script /etc/cron.$per/${f##*/} ${RISK#*|}" \
+                            "Scripts in /etc/cron.$per run automatically as root every ${per%ly}. This line ${RISK#*|}, which is rarely legitimate, and no installed package owns the script." \
+                            "Quarantine the script (needs sudo): $REM --action quarantine --path $(sq "$f")" \
+                            "$(pcg_obj file "$f" line "$line")"
+                    fi
                     break
                 fi
             done <"$f"
