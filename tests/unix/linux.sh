@@ -167,12 +167,15 @@ SPID=""
 for d in /tmp /var/tmp /dev/shm; do
     BIN="$d/pcg-test-sleep-$$"
     { cp /bin/sleep "$BIN" && chmod +x "$BIN"; } 2>/dev/null || continue
-    (exec -a sleep "$BIN" 300) &
+    (exec -a sleep "$BIN" 300) 2>"$TMP/sleep.err" &
     SPID=$!
     sleep 1
-    EXE="$(readlink "/proc/$SPID/exe" 2>/dev/null)"
+    EXE="$(readlink "/proc/$SPID/exe" 2>&1)"
     echo "   tried $d: PID $SPID, /proc exe -> ${EXE:-<none>}"
     [ -n "$EXE" ] && [ "$EXE" = "$(readlink -f "$BIN")" ] && break
+    # diagnostics for CI logs
+    if kill -0 "$SPID" 2>/dev/null; then echo "   (process alive: $(tr '\0' ' ' <"/proc/$SPID/cmdline" 2>&1); stat: $(awk '{print $3}' "/proc/$SPID/stat" 2>&1))"
+    else wait "$SPID"; echo "   (process exited with $?; stderr: $(head -c 300 "$TMP/sleep.err"); file: $(ls -l "$BIN" 2>&1); mount: $(findmnt -no OPTIONS -T "$d" 2>&1))"; fi
     kill "$SPID" 2>/dev/null; rm -f "$BIN"; SPID=""
 done
 if [ -n "$SPID" ]; then
