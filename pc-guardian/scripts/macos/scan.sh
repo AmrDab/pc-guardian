@@ -353,9 +353,11 @@ brand_match() {
         done
         if [ $hit -eq 1 ]; then
             BR_NAME="$name"; BR_TEAMS="$teams"; BR_OFFICIAL_UNSIGNED=0
-            # Official builds that genuinely ship without a developer signature.
-            case "$bid|$norm" in
-                com.google.chrome.for.testing* | *" chrome for testing "* | com.microsoft.powershell* | *"| powershell ") BR_OFFICIAL_UNSIGNED=1 ;;
+            # Official builds that genuinely ship without a developer signature. Only for the matching brand,
+            # and only lowers high -> medium (names can be copied, so it is still reported).
+            case "$name|$bid|$norm" in
+                *Chrome*"|com.google.chrome.for.testing"* | *Chrome*"|"*" chrome for testing "*) BR_OFFICIAL_UNSIGNED=1 ;;
+                *Microsoft*"|com.microsoft.powershell"* | *Microsoft*"|"*"| powershell ") BR_OFFICIAL_UNSIGNED=1 ;;
             esac
             return 0
         fi
@@ -375,7 +377,7 @@ brand_verdict() {
         unsigned | adhoc | unknown)
             pcg_has codesign || [ "$SIG_STATUS" != unknown ] || return
             if [ "${BR_OFFICIAL_UNSIGNED:-0}" = 1 ]; then
-                echo "low|is an official $BR_NAME build that ships without a developer signature ($(sig_desc))|Chrome for Testing and the PowerShell launcher are published unsigned/ad-hoc signed. A name can be copied, so confirm it came from the official source (Google's Chrome for Testing downloads, github.com/PowerShell)."
+                echo "medium|uses the name of an official $BR_NAME build that ships without a developer signature ($(sig_desc))|Chrome for Testing and the PowerShell launcher are published unsigned/ad-hoc signed, so this may be genuine, but a name is easy to copy. Confirm it came from the official source (Google's Chrome for Testing downloads, github.com/PowerShell); if not, treat it as a fake."
                 return
             fi
             echo "high|claims to be $BR_NAME but is not signed by a known developer ($(sig_desc))|Genuine $BR_NAME for Mac is signed with its developer certificate and notarized by Apple. An unsigned copy using the name is a typical fake app or trojanised installer." ;;

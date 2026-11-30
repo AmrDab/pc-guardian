@@ -879,11 +879,20 @@ if ($Checks -contains 'programs') {
         $brand = $Brands | Where-Object { $_.Field -ne 'company' -and $a.DisplayName -match $_.Match } | Select-Object -First 1
         if (-not $brand) { continue }
         $ev = [ordered]@{ name = $a.DisplayName; publisher = $a.Publisher; installed = $a.InstallDate; location = $a.InstallLocation; uninstall = $a.UninstallString }
-        # Uninstallers are often generated at install time and never signed, so they say nothing about the app.
-        if ($icon -and $icon -match '\.exe$' -and $icon -notmatch '(?i)\\(unins[^\\]*|uninstall[^\\]*|helper)\.exe$' -and (Test-Path -LiteralPath $icon)) {
-            $sig = Get-Sig $icon
+        $exe = $null
+        if ($icon -and $icon -match '\.exe$' -and (Test-Path -LiteralPath $icon)) { $exe = $icon }
+        if ($exe -and $exe -match '(?i)\\(unins[^\\]*|uninstall[^\\]*)\.exe$') {
+            # Uninstallers are generated at install time and often unsigned, so check the app's own main
+            # program instead (the largest other .exe in its folder). Never skip the check.
+            $dir = if ($a.InstallLocation) { ([string]$a.InstallLocation).Trim('"') } else { Split-Path $icon }
+            $main = Get-ChildItem -LiteralPath $dir -Filter *.exe -File | Where-Object { $_.Name -notmatch '(?i)^unins|uninstall' } |
+                Sort-Object Length -Descending | Select-Object -First 1
+            $exe = if ($main) { $main.FullName } else { $icon }
+        }
+        if ($exe) {
+            $sig = Get-Sig $exe
             if ($sig.Status -ne 'Valid' -or ($sig.Signer -notmatch $brand.Signer -and $sig.Signer -notmatch 'O=Microsoft')) {
-                $ev.file = Get-FileFacts $icon
+                $ev.file = Get-FileFacts $exe
                 Add-Finding 'programs' 'high' "Installed '$($a.DisplayName)' is not signed by $($brand.Name)" "Its main program is $($sig.Status) / signed by '$($sig.Signer)'. A fake copy of a popular app is a common way malware gets installed." "Uninstall it from Settings > Apps, then reinstall from the official $($brand.Name) website." $ev
                 continue
             }
