@@ -115,7 +115,7 @@ act_install() {
     local o rc
     o="$(bash -c "$rootcmd" 2>&1)"; rc=$?
     pcg_log "$(pcg_obj action deep-scan-install package "$PKG" command "$rootcmd" '#exit_code' "$rc" time "$(date '+%Y-%m-%dT%H:%M:%S')")"
-    if find_tool "$(tool_bin "$PKG")" >/dev/null; then out done "Installed $PKG: $(find_tool "$(tool_bin "$PKG")")."
+    if find_tool "$(tool_bin "$PKG")" >/dev/null; then out "done" "Installed $PKG: $(find_tool "$(tool_bin "$PKG")")."
     else out error "$PM finished (exit $rc) but $PKG was not found." "$(tail_json "$o" 10)"; exit 1; fi
 }
 
@@ -182,14 +182,15 @@ act_yara() {
     nh="$(awk 'NF >= 2' "$o" | wc -l | tr -d ' ')"
     ne="$(awk 'NF' "$e" | wc -l | tr -d ' ')"
     errs="$(head -n 10 "$e" | lines_json)"
-    local msg="$nh YARA match(es) in $P using $(basename "$rf") ($kept file(s) scanned).$note"
+    local msg
+    msg="$nh YARA match(es) in $P using $(basename "$rf") ($kept file(s) scanned).$note"
     [ "$ne" -gt 0 ] && msg="$msg $ne file(s) could not be read (permissions: scan with sudo for system folders)."
     # A silent failure must never look like "0 matches".
     if { [ "$rc" -ne 0 ] && [ "$nh" -eq 0 ]; } || { [ "$kept" -gt 0 ] && [ "$ne" -ge "$kept" ]; }; then
         out error "yara exited $rc without results: $(head -n 3 "$e" | tr '\n' ' ')" "$(pcg_obj '#read_errors' "$errs")"
         exit 1
     fi
-    out done "$msg" "$(pcg_obj '#matches' "$hits" '#read_errors' "$errs" rules "$rf")"
+    out "done" "$msg" "$(pcg_obj '#matches' "$hits" '#read_errors' "$errs" rules "$rf")"
 }
 
 # ---------------------------------------------------------------- clamav
@@ -222,7 +223,7 @@ act_clamav() {
     hits="$(printf '%s\n' "$o" | sed -n 's/^\(.*\): \(.*\) FOUND$/\1\t\2/p' | while IFS="$(printf '\t')" read -r f s; do pcg_obj file "$f" signature "$s"; echo; done | pcg_arr_lines)"
     sum="$(printf '%s\n' "$o" | grep -E '^(Scanned files|Infected files|Total errors|Time):' | lines_json)"
     case "$rc" in
-        0 | 1) out done "$(printf '%s\n' "$o" | grep -c ' FOUND$') ClamAV detection(s) in $P." "$(pcg_obj '#detections' "$hits" '#summary' "$sum" database "$db")" ;;
+        0 | 1) out "done" "$(printf '%s\n' "$o" | grep -c ' FOUND$') ClamAV detection(s) in $P." "$(pcg_obj '#detections' "$hits" '#summary' "$sum" database "$db")" ;;
         *) out error "clamscan exited $rc: $(printf '%s' "$o" | grep -iE 'error|warning' | head -n 3 | tr '\n' ' ')" "$(pcg_obj '#detections' "$hits" '#summary' "$sum")"; exit 1 ;;
     esac
 }
@@ -239,7 +240,7 @@ act_rkhunter() {
     root_only rkhunter "sudo rkhunter --check --sk --rwo --nocolors"
     o="$("$exe" --check --sk --rwo --nocolors --noappend-log 2>&1)"; rc=$?
     w="$(printf '%s\n' "$o" | grep -E '^(Warning|  )' | head -n 60 | lines_json)"
-    out done "rkhunter finished (exit $rc) with $(printf '%s\n' "$o" | grep -c '^Warning') warning(s). rkhunter has many false alarms (changed system scripts after updates, hidden files like /etc/.updated, /dev/.lxc); judge each one with indicators-linux.md." \
+    out "done" "rkhunter finished (exit $rc) with $(printf '%s\n' "$o" | grep -c '^Warning') warning(s). rkhunter has many false alarms (changed system scripts after updates, hidden files like /etc/.updated, /dev/.lxc); judge each one with indicators-linux.md." \
         "$(pcg_obj '#warnings' "$w")"
 }
 act_chkrootkit() {
@@ -247,7 +248,7 @@ act_chkrootkit() {
     need_tool chkrootkit; exe="$EXE"
     root_only chkrootkit "sudo chkrootkit -q"
     o="$("$exe" -q 2>&1)"; rc=$?
-    out done "chkrootkit finished (exit $rc) with $(printf '%s\n' "$o" | awk 'NF' | wc -l | tr -d ' ') line(s) of output. Known false alarms: 'PACKET SNIFFER' for dhclient/NetworkManager, hidden files under /usr/lib/.build-id or /usr/lib/jvm, 'Linux.Xor.DDoS' on unrelated /tmp files; verify each." \
+    out "done" "chkrootkit finished (exit $rc) with $(printf '%s\n' "$o" | awk 'NF' | wc -l | tr -d ' ') line(s) of output. Known false alarms: 'PACKET SNIFFER' for dhclient/NetworkManager, hidden files under /usr/lib/.build-id or /usr/lib/jvm, 'Linux.Xor.DDoS' on unrelated /tmp files; verify each." \
         "$(pcg_obj '#findings' "$(printf '%s\n' "$o" | awk 'NF' | head -n 60 | lines_json)")"
 }
 act_lynis() {
@@ -260,13 +261,13 @@ act_lynis() {
     warns="$(printf '%s\n' "$o" | sed -n 's/^  ! //p' | head -n 40 | lines_json)"
     sugg="$(printf '%s\n' "$o" | sed -n 's/^  \* //p' | head -n 25 | lines_json)"
     nsug="$(printf '%s\n' "$o" | grep -c '^  \* ')"
-    out done "Lynis audit finished (exit $rc). Hardening index: ${idx:-?}/100; $nsug suggestion(s).$(pcg_is_root || printf ' Run as root (sudo bash deep-scan.sh --tool lynis) for the complete audit.')" \
+    out "done" "Lynis audit finished (exit $rc). Hardening index: ${idx:-?}/100; $nsug suggestion(s).$(pcg_is_root || printf ' Run as root (sudo bash deep-scan.sh --tool lynis) for the complete audit.')" \
         "$(pcg_obj '#hardening_index' "${idx:-null}" '#warnings' "$warns" '#suggestions' "$sugg")"
 }
 
 # ---------------------------------------------------------------- outdated packages
 act_outdated() {
-    local o="" rc=0 lines sec="" mgr="" upg="" extra=()
+    local o="" rc=0 sec="" mgr="" upg="" extra=()
     case "$PM" in
         apt) mgr=apt; o="$(apt list --upgradable 2>/dev/null | grep '/')"
             sec="$(printf '%s\n' "$o" | grep -c -- '-security')"
@@ -294,7 +295,7 @@ act_outdated() {
     [ "$nsn" -gt 0 ] && msg="$msg; $nsn Snap(s)"
     msg="$msg. Old versions carry known security holes. Update: ${upg:-your software center}$( [ "$nfl" -gt 0 ] && printf '; flatpak update')$( [ "$nsn" -gt 0 ] && printf '; sudo snap refresh')."
     [ "$mgr" = apt ] && msg="$msg (apt uses the last downloaded package lists; run sudo apt update for fresh results.)"
-    out done "$msg" "$(pcg_obj '#packages' "$(printf '%s\n' "$o" | awk 'NF' | head -n 200 | lines_json)" '#security_updates' "${sec:-null}" \
+    out "done" "$msg" "$(pcg_obj '#packages' "$(printf '%s\n' "$o" | awk 'NF' | head -n 200 | lines_json)" '#security_updates' "${sec:-null}" \
         '#flatpak' "$(printf '%s\n' "$fl" | lines_json)" '#snap' "$(printf '%s\n' "$sn" | lines_json)" '#notes' "$(pcg_arr "${extra[@]}")")"
 }
 

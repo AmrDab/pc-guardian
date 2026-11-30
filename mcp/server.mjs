@@ -149,8 +149,12 @@ function runScript(name, args, timeoutMs, signal) {
   const [cmd, argv] = IS_WIN
     ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args]]
     : ['bash', [script, ...args]];
+  // When the client runs under PowerShell 7, its PSModulePath leaks in and Windows PowerShell 5.1 then loads
+  // the wrong (7.x) core modules, so built-ins like Get-FileHash vanish. Let 5.1 rebuild its own default.
+  const env = { ...process.env };
+  if (IS_WIN) for (const k of Object.keys(env)) if (k.toLowerCase() === 'psmodulepath') delete env[k];
   return new Promise((resolveRun, reject) => {
-    const child = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !IS_WIN, shell: false });
+    const child = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !IS_WIN, shell: false, env });
     const out = []; const err = []; let size = 0; let timedOut = false; let aborted = false;
     const keep = (arr) => (d) => { size += d.length; if (size < 64 * 1024 * 1024) arr.push(d); };
     child.stdout.on('data', keep(out));

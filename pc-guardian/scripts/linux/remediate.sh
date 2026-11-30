@@ -61,7 +61,8 @@ BK="$ST/backups"
 
 # The exact command the user should paste into their own terminal when root is needed.
 sudo_cmd() {
-    local a s="sudo bash $(sq "$SELF")" seen=0
+    local a s seen=0
+    s="sudo bash $(sq "$SELF")"
     for a in "${ORIG_ARGS[@]}"; do
         [ "$a" = --confirmed ] && seen=1
         s="$s $(sq "$a")"
@@ -121,7 +122,7 @@ act_quarantine() {
         / | /bin | /boot | /dev | /etc | /home | /lib | /lib32 | /lib64 | /libx32 | /opt | /proc | /root | /run | /sbin | /srv | /sys | /tmp |             /usr | /usr/bin | /usr/sbin | /usr/lib | /usr/lib64 | /usr/libexec | /usr/local | /usr/local/bin | /usr/share | /var | /var/lib |             /var/tmp | /etc/systemd | /etc/systemd/system | "$HOME" | "$ST" | "$ST"/*)
             fail "Refusing to quarantine $abs: it is a system folder, your home folder or pc-guardian's own state." ;;
     esac
-    [ -L "$abs" ] && kind=link
+    [ -L "$abs" ] && kind="link"
     [ -d "$abs" ] && [ ! -L "$abs" ] && kind=folder
     if [ "$kind" = file ]; then
         h="$(sha_of "$abs")"; size="$(pcg_size "$abs")"
@@ -155,7 +156,7 @@ act_quarantine() {
     else
         id="$(pcg_quarantine "$abs" 2>/dev/null)" || fail "Could not move $abs into quarantine (in use, or permission denied)."
     fi
-    out done "Quarantined $abs. Undo: --action undo --id $id --confirmed${note:+. $note}" \
+    out "done" "Quarantined $abs. Undo: --action undo --id $id --confirmed${note:+. $note}" \
         "$(pcg_obj id "$id" original "$abs" stored "$(pcg_backup_get "$id" stored)" sha256 "$h")"
 }
 
@@ -203,7 +204,7 @@ act_disable_unit() {
         fi
         pcg_backup_write "$id" type unit mode systemctl scope "$scope" unit "$UNIT" was_enabled "$en" was_active "$act"
         pcg_log "$(pcg_obj action disable-unit id "$id" unit "$UNIT" scope "$scope" was_enabled "$en" was_active "$act" time "$(now)")"
-        out done "Disabled and stopped $UNIT ($scope). Undo: --action undo --id $id --confirmed${note:+. $note}" "$(pcg_obj id "$id" unit "$UNIT")"
+        out "done" "Disabled and stopped $UNIT ($scope). Undo: --action undo --id $id --confirmed${note:+. $note}" "$(pcg_obj id "$id" unit "$UNIT")"
         return
     fi
     # Without systemctl (containers, no user session bus): remove the enable links, as 'systemctl disable' does.
@@ -234,7 +235,7 @@ act_disable_unit() {
     pcg_backup_write "$id" type unit mode links scope "$scope" unit "$UNIT" links "$rec"
     for l in "${links[@]}"; do rm -f -- "$l" || fail "Could not remove $l"; done
     pcg_log "$(pcg_obj action disable-unit id "$id" unit "$UNIT" scope "$scope" mode links time "$(now)")"
-    out done "Removed ${#links[@]} enable link(s) of $UNIT ($scope); it will not start at the next boot/login. It was not stopped now (no systemctl). Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id" unit "$UNIT")"
+    out "done" "Removed ${#links[@]} enable link(s) of $UNIT ($scope); it will not start at the next boot/login. It was not stopped now (no systemctl). Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id" unit "$UNIT")"
 }
 
 # Remove an exact line from a file (file mode) or from the user's crontab (crontab mode).
@@ -262,7 +263,7 @@ act_remove_line() {
         after="$(sha_of "$cur")"
         pcg_backup_write "$id" type crontab-line user "$(id -un)" orig "$orig" line "$LINE" after_sha "$after" '#count' "$count"
         pcg_log "$(pcg_obj action remove-cron-line id "$id" user "$(id -un)" line "$LINE" time "$(now)")"
-        out done "Removed $count line(s) from the crontab of $(id -un). Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id")"
+        out "done" "Removed $count line(s) from the crontab of $(id -un). Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id")"
         return
     fi
     [ -n "$FILE" ] || fail "--file is required"
@@ -284,7 +285,7 @@ act_remove_line() {
     after="$(sha_of "$abs")"
     pcg_backup_write "$id" type file-line file "$abs" orig "$orig" line "$LINE" after_sha "$after" '#count' "$count"
     pcg_log "$(pcg_obj action "$ACTION" id "$id" file "$abs" line "$LINE" time "$(now)")"
-    out done "Removed $count line(s) from $abs. Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id" file "$abs")"
+    out "done" "Removed $count line(s) from $abs. Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id" file "$abs")"
 }
 
 act_disable_autostart() {
@@ -315,7 +316,7 @@ act_disable_autostart() {
     id="$(pcg_new_id)"
     pcg_backup_write "$id" type autostart-override file "$ov" source "$abs" sha256 "$h"
     pcg_log "$(pcg_obj action disable-autostart id "$id" source "$abs" override "$ov" time "$(now)")"
-    out done "Switched off autostart '$(basename "$abs")' for your account with $ov. Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id" override "$ov")"
+    out "done" "Switched off autostart '$(basename "$abs")' for your account with $ov. Undo: --action undo --id $id --confirmed" "$(pcg_obj id "$id" override "$ov")"
 }
 
 act_stop_process() {
@@ -337,7 +338,7 @@ act_stop_process() {
     kill -0 "$PID_" 2>/dev/null || { pcg_is_root && fail "Could not signal PID $PID_."; need_root; }
     kill -TERM "$PID_" 2>/dev/null
     local i sig=TERM
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
         kill -0 "$PID_" 2>/dev/null || break
         sleep 0.2
     done
@@ -350,7 +351,7 @@ act_stop_process() {
     if kill -0 "$PID_" 2>/dev/null && [ "$(awk '{ print $3 }' "/proc/$PID_/stat" 2>/dev/null)" != Z ]; then
         fail "PID $PID_ is still running after SIGKILL (stuck in the kernel?)." "$data"
     fi
-    out done "Stopped $comm (PID $PID_, signal $sig). Not reversible. If it starts again, look for its autostart in the scan findings." "$data"
+    out "done" "Stopped $comm (PID $PID_, signal $sig). Not reversible. If it starts again, look for its autostart in the scan findings." "$data"
 }
 
 act_undo() {
@@ -364,7 +365,7 @@ act_undo() {
     local type
     type="$(pcg_backup_get "$ID" type)"
     [ "$CONFIRMED" = 0 ] && dry "reverse $type action $ID" "$(pcg_backup_json "$rec")"
-    local msg orig stored file cur after line link tgt scope unit sflag=()
+    local msg orig stored file cur after link tgt scope unit sflag=()
     case "$type" in
         quarantine)
             orig="$(pcg_backup_get "$ID" original)"
@@ -422,7 +423,7 @@ act_undo() {
     esac
     pcg_backup_done "$ID"
     pcg_log "$(pcg_obj action undo id "$ID" type "$type" time "$(now)")"
-    out done "$msg" "$(pcg_obj id "$ID" type "$type")"
+    out "done" "$msg" "$(pcg_obj id "$ID" type "$type")"
 }
 
 case "$ACTION" in

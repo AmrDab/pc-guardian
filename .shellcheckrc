@@ -1,0 +1,2 @@
+# ~ inside quotes is intentional: it is display text for the user (e.g. "~/.zshrc"), not a path to expand.
+disable=SC2088

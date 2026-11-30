@@ -100,7 +100,7 @@ case "$ACTION" in
             "$(pcg_obj path "$P" sha256 "$hash")"
         [ -w "$(dirname "$P")" ] || need_root "Cannot move '$P': its folder is not writable by this user."
         id="$(pcg_quarantine "$P")" || fail "Could not move '$P' (in use or protected by macOS; if macOS showed a permission prompt, the user can allow it and retry)."
-        pcg_result quarantine done "Quarantined. Undo: --action undo --id $id" \
+        pcg_result quarantine "done" "Quarantined. Undo: --action undo --id $id" \
             "$(pcg_obj id "$id" original "$P" stored "$(pcg_backup_get "$id" stored)" sha256 "$hash")"
         ;;
 
@@ -134,7 +134,7 @@ case "$ACTION" in
         pcg_log "$(pcg_obj action disable-launch-item id "$id" plist "$P" label "$label" domain "$domain" bootout "$boot" time "$(now)")"
         msg="Launch item '$label' disabled (plist quarantined"
         msg="$msg; bootout: $boot"
-        pcg_result disable-launch-item done "$msg). Undo: --action undo --id $id" "$(pcg_obj id "$id" plist "$P" label "$label" domain "$domain" bootout "$boot")"
+        pcg_result disable-launch-item "done" "$msg). Undo: --action undo --id $id" "$(pcg_obj id "$id" plist "$P" label "$label" domain "$domain" bootout "$boot")"
         ;;
 
     remove-cron-line)
@@ -155,7 +155,7 @@ case "$ACTION" in
         rm -f "$STATE/backups/$id.err"
         pcg_backup_write "$id" type cron line "$LINE" original_copy "$orig" new_copy "$new" user "$(id -un)"
         pcg_log "$(pcg_obj action remove-cron-line id "$id" line "$LINE" time "$(now)")"
-        pcg_result remove-cron-line done "Removed the line from the crontab. Undo: --action undo --id $id" "$(pcg_obj id "$id" line "$LINE")"
+        pcg_result remove-cron-line "done" "Removed the line from the crontab. Undo: --action undo --id $id" "$(pcg_obj id "$id" line "$LINE")"
         ;;
 
     remove-profile-line)
@@ -176,7 +176,7 @@ case "$ACTION" in
         cat "$new" >"$FILE" || fail "Could not write $FILE; the original is unchanged in $orig."
         pcg_backup_write "$id" type profile-line file "$FILE" line "$LINE" original_copy "$orig" new_copy "$new"
         pcg_log "$(pcg_obj action remove-profile-line id "$id" file "$FILE" line "$LINE" time "$(now)")"
-        pcg_result remove-profile-line done "Removed the line from $FILE. Open a new Terminal window for it to take effect. Undo: --action undo --id $id" \
+        pcg_result remove-profile-line "done" "Removed the line from $FILE. Open a new Terminal window for it to take effect. Undo: --action undo --id $id" \
             "$(pcg_obj id "$id" file "$FILE" line "$LINE")"
         ;;
 
@@ -197,7 +197,7 @@ case "$ACTION" in
         how=TERM
         if kill -0 "$PID_ARG" 2>/dev/null; then kill -KILL "$PID_ARG" 2>/dev/null; how=KILL; fi
         pcg_log "$(pcg_obj action stop-process '#pid' "$PID_ARG" path "$comm" command_line "$args" signal "$how" time "$(now)")"
-        pcg_result stop-process done "Stopped $comm (PID $PID_ARG, $how). Its autostart (if any) can start it again: disable that too." "$(pcg_obj path "$comm" signal "$how")"
+        pcg_result stop-process "done" "Stopped $comm (PID $PID_ARG, $how). Its autostart (if any) can start it again: disable that too." "$(pcg_obj path "$comm" signal "$how")"
         ;;
 
     undo)
@@ -252,7 +252,7 @@ case "$ACTION" in
         esac
         pcg_backup_done "$ID"
         pcg_log "$(pcg_obj action undo id "$ID" type "$type" time "$(now)")"
-        pcg_result undo done "$msg" "$recjson"
+        pcg_result undo "done" "$msg" "$recjson"
         ;;
 
     "") pcg_result unknown error "--action is required: quarantine|disable-launch-item|remove-cron-line|remove-profile-line|stop-process|undo|list"; exit 2 ;;

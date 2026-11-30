@@ -71,7 +71,7 @@ case "$TOOL" in
         brew install "$PKG" >"$out" 2>&1
         rc=$?
         t="$(find_tool "$bin")"
-        if [ -n "$t" ]; then pcg_result install done "Installed $PKG: $t" "$(lines_json "$out")"
+        if [ -n "$t" ]; then pcg_result install "done" "Installed $PKG: $t" "$(lines_json "$out")"
         else pcg_result install error "brew install $PKG exited $rc and $bin was not found." "$(tail -n 8 "$out" | while IFS= read -r l; do pcg_json_str "$l"; echo; done | pcg_arr_lines)"; fi
         rm -f "$out"
         ;;
@@ -130,7 +130,7 @@ case "$TOOL" in
         ne="$(grep -c . "$err")"
         msg="$nh YARA match(es) in $P using $(basename "$rule").$note"
         [ "$ne" -gt 0 ] && msg="$msg $ne file(s) could not be read (permission denied or protected by macOS)."
-        status=done
+        status="done"
         # A silent failure must not look like "0 matches".
         if { [ "$rc" -ne 0 ] && [ "$nh" -eq 0 ]; } || { [ "$listed" -gt 0 ] && [ "$ne" -ge "$listed" ]; }; then
             status=error; msg="yara exited $rc: $(head -n 3 "$err" | tr '\n' ' ')"
@@ -161,7 +161,7 @@ case "$TOOL" in
         hits="$(sed -n 's/^\(.*\): \(.*\) FOUND$/\1\t\2/p' "$out" | while IFS="$(printf '\t')" read -r f s; do pcg_obj file "$f" signature "$s"; echo; done | pcg_arr_lines)"
         nh="$(grep -c ' FOUND$' "$out")"
         summ="$(grep -E '^(Scanned files|Infected files|Total errors|Time):' "$out" | while IFS= read -r l; do pcg_json_str "$l"; echo; done | pcg_arr_lines)"
-        status=done; msg="$nh ClamAV detection(s) in $P."
+        status="done"; msg="$nh ClamAV detection(s) in $P."
         if [ "$rc" -eq 2 ] && [ "$nh" -eq 0 ]; then status=error; msg="clamscan reported errors: $(head -n 3 "$err" | tr '\n' ' ')"; fi
         pcg_result clamav "$status" "$msg" "$(pcg_obj '#detections' "$hits" '#summary' "$summ" '#errors' "$(lines_json "$err")")"
         rm -f "$out" "$err"

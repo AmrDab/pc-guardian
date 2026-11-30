@@ -60,16 +60,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Each OS's scripts are parsed by that OS's bash: macOS must work with the system /bin/bash 3.2,
+      # the Linux scripts target bash 4+.
       - name: Syntax check (bash -n)
         run: |
-          for f in pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh pc-guardian/scripts/macos/*.sh tests/unix/*.sh; do
-            bash -n "$f" || exit 1
-          done
-          echo "macOS ships bash $(/bin/bash -c 'echo $BASH_VERSION')"
+          if [ "$(uname -s)" = Darwin ]; then
+            files="pc-guardian/scripts/common/*.sh pc-guardian/scripts/macos/*.sh tests/unix/macos.sh install.sh"
+          else
+            files="pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh tests/unix/linux.sh install.sh"
+          fi
+          for f in $files; do /bin/bash -n "$f" || exit 1; done
+          echo "checked with bash $(/bin/bash -c 'echo $BASH_VERSION')"
 
       - name: ShellCheck
         if: runner.os == 'Linux'
-        run: shellcheck -S warning pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh pc-guardian/scripts/macos/*.sh tests/unix/*.sh
+        run: shellcheck -S warning pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh pc-guardian/scripts/macos/*.sh tests/unix/*.sh install.sh
 
       - name: Linux tests
         if: runner.os == 'Linux'

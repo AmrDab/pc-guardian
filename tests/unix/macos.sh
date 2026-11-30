@@ -150,7 +150,7 @@ cp "$Q" "$TMP/suspect.copy"
 check "quarantine without --confirmed is a dry run" [ "$(status_of "$TMP/o.json")" = dry-run ]
 check "dry run left the file in place" [ -f "$Q" ]
 "$SH" "$RM" --action quarantine --path "$Q" --confirmed >"$TMP/o.json" 2>&1
-check "quarantine --confirmed is done" [ "$(status_of "$TMP/o.json")" = done ]
+check "quarantine --confirmed is done" [ "$(status_of "$TMP/o.json")" = "done" ]
 check "quarantined file is gone from Downloads" [ ! -e "$Q" ]
 QID="$(jsget "$TMP/o.json" 'r.data && r.data.id')"
 check "quarantine returns a backup id" sh -c "printf '%s' '$QID' | grep -Eq '^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}\$'"
@@ -160,7 +160,7 @@ check "list shows the quarantine id" [ "$(jsget "$TMP/o.json" "JSON.stringify(r.
 check "undo without --confirmed is a dry run" [ "$(status_of "$TMP/o.json")" = dry-run ]
 check "undo dry run did not restore yet" [ ! -e "$Q" ]
 "$SH" "$RM" --action undo --id "$QID" --confirmed >"$TMP/o.json" 2>&1
-check "undo --confirmed is done" [ "$(status_of "$TMP/o.json")" = done ]
+check "undo --confirmed is done" [ "$(status_of "$TMP/o.json")" = "done" ]
 check "file restored with the same content" cmp -s "$Q" "$TMP/suspect.copy"
 "$SH" "$RM" --action quarantine --path /usr/bin/true --confirmed >"$TMP/o.json" 2>&1
 check "quarantine refuses a system path" [ "$(status_of "$TMP/o.json")" = error ]
@@ -170,12 +170,12 @@ cp "$HOME/.zshrc" "$TMP/zshrc.copy"
 check "remove-profile-line dry run" [ "$(status_of "$TMP/o.json")" = dry-run ]
 check "dry run left ~/.zshrc unchanged" cmp -s "$HOME/.zshrc" "$TMP/zshrc.copy"
 "$SH" "$RM" --action remove-profile-line --file "$HOME/.zshrc" --line "$B64_LINE" --confirmed >"$TMP/o.json" 2>&1
-check "remove-profile-line --confirmed is done" [ "$(status_of "$TMP/o.json")" = done ]
+check "remove-profile-line --confirmed is done" [ "$(status_of "$TMP/o.json")" = "done" ]
 check "the base64 line is gone" sh -c "! grep -Fxq -e \"\$1\" \"\$2\"" _ "$B64_LINE" "$HOME/.zshrc"
 check "the other 3 lines are kept" [ "$(grep -c . "$HOME/.zshrc")" -eq 3 ]
 PID_ID="$(jsget "$TMP/o.json" 'r.data && r.data.id')"
 "$SH" "$RM" --action undo --id "$PID_ID" --confirmed >"$TMP/o.json" 2>&1
-check "undo remove-profile-line is done" [ "$(status_of "$TMP/o.json")" = done ]
+check "undo remove-profile-line is done" [ "$(status_of "$TMP/o.json")" = "done" ]
 check "~/.zshrc is byte-identical to the original" cmp -s "$HOME/.zshrc" "$TMP/zshrc.copy"
 printf 'x\n' >"$HOME/notes.txt"
 "$SH" "$RM" --action remove-profile-line --file "$HOME/notes.txt" --line x --confirmed >"$TMP/o.json" 2>&1
@@ -187,13 +187,13 @@ cp "$LA" "$TMP/la.copy"
 check "disable-launch-item dry run" [ "$(status_of "$TMP/o.json")" = dry-run ]
 check "dry run left the plist in place" [ -f "$LA" ]
 "$SH" "$RM" --action disable-launch-item --path "$LA" --confirmed >"$TMP/o.json" 2>&1
-check "disable-launch-item --confirmed is done (agent was never loaded)" [ "$(status_of "$TMP/o.json")" = done ]
+check "disable-launch-item --confirmed is "done" (agent was never loaded)" [ "$(status_of "$TMP/o.json")" = done ]
 check "plist moved out of LaunchAgents" [ ! -e "$LA" ]
 LID="$(jsget "$TMP/o.json" 'r.data && r.data.id')"
 "$SH" "$RM" --action undo --id "$LID" --confirmed >"$TMP/o.json" 2>&1
-check "undo disable-launch-item is done" [ "$(status_of "$TMP/o.json")" = done ]
+check "undo disable-launch-item is done" [ "$(status_of "$TMP/o.json")" = "done" ]
 check "plist restored byte-identical" cmp -s "$LA" "$TMP/la.copy"
-[ "$(status_of "$TMP/o.json")" = done ] || sed 's/^/   out: /' "$TMP/o.json"
+[ "$(status_of "$TMP/o.json")" = "done" ] || sed 's/^/   out: /' "$TMP/o.json"
 
 sleep 300 &
 SPID=$!
@@ -201,7 +201,7 @@ SPID=$!
 check "stop-process dry run" [ "$(status_of "$TMP/o.json")" = dry-run ]
 check "dry run left the process running" kill -0 "$SPID"
 "$SH" "$RM" --action stop-process --pid "$SPID" --confirmed >"$TMP/o.json" 2>&1
-check "stop-process --confirmed is done" [ "$(status_of "$TMP/o.json")" = done ]
+check "stop-process --confirmed is done" [ "$(status_of "$TMP/o.json")" = "done" ]
 wait "$SPID" 2>/dev/null
 check "process is gone" sh -c "! kill -0 $SPID 2>/dev/null"
 check "actions.log has one JSON object per line" sh -c "node -e 'require(\"fs\").readFileSync(process.argv[1], \"utf8\").trim().split(\"\\n\").forEach(l => JSON.parse(l))' \"\$1\"" _ "$HOME/Library/Application Support/pc-guardian/actions.log"
@@ -219,7 +219,7 @@ if command -v yara >/dev/null 2>&1 || [ -x /opt/homebrew/bin/yara ] || [ -x /usr
     printf 'clean\n' >"$TMP/yscan/clean.txt"
     printf 'PK' >"$TMP/yscan/skip.zip"
     "$SH" "$DS" --tool yara --path "$TMP/yscan" --rules "$TMP/rule.yar" >"$TMP/o.json" 2>&1
-    check "yara with own rules is done" [ "$(status_of "$TMP/o.json")" = done ]
+    check "yara with own rules is done" [ "$(status_of "$TMP/o.json")" = "done" ]
     check "yara finds the marker file" [ "$(jsget "$TMP/o.json" 'r.data.matches.length === 1 && r.data.matches[0].file.endsWith("hit.txt")')" = true ]
     check "yara skips the .zip and says so" [ "$(jsget "$TMP/o.json" 'r.message.includes("Skipped 1")')" = true ]
 else

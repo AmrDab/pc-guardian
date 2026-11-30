@@ -155,7 +155,7 @@ loc_class() {
         local -a parts
         IFS=/ read -r -a parts <<<"$rel"
         for part in "${parts[@]}"; do
-            if [[ $part == .* && $part != . && $part != .. ]]; then
+            if [[ $part == .* && $part != "." && $part != ".." ]]; then
                 n=$((n + 1))
                 [ $first = 1 ] && known_hidden "$part" && firstok=1
             fi
@@ -167,7 +167,7 @@ loc_class() {
     local -a parts
     IFS=/ read -r -a parts <<<"$p"
     for part in "${parts[@]}"; do
-        if [[ $part == .* && $part != . && $part != .. ]]; then LOC=hidden-system; return; fi
+        if [[ $part == .* && $part != "." && $part != ".." ]]; then LOC=hidden-system; return; fi
     done
 }
 
@@ -1484,7 +1484,7 @@ check_files() {
     for d in /tmp /var/tmp /dev/shm; do scan_root "$d" temp 2 1 "$d"; done
 
     # SUID/SGID outside standard folders
-    local root depth sev f owner
+    local root depth sev f
     for root in "/tmp|3" "/var/tmp|3" "/dev/shm|3" "$SR/home|4" "$SR/opt|4" "$UHOME|4"; do
         depth="${root##*|}"; root="${root%|*}"
         [ -d "$root" ] || continue

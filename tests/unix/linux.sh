@@ -195,14 +195,14 @@ check "dry-run left the file in place" [ -f "$HOME/Downloads/invoice.pdf.sh" ]
 check "dry-run wrote no backup record" [ -z "$(ls -A "$STATE/backups" 2>/dev/null)" ]
 
 rem --action quarantine --path "$HOME/Downloads/invoice.pdf.sh" --confirmed
-check "quarantine done" [ "$(status_of "$J")" = done ]
+check "quarantine done" [ "$(status_of "$J")" = "done" ]
 QID="$(id_of "$J")"
 check "file moved away" [ ! -e "$HOME/Downloads/invoice.pdf.sh" ]
 check "quarantined copy has no permissions" [ "$(stat -c %a "$STATE/quarantine/$QID/invoice.pdf.sh.quarantine" 2>/dev/null)" = 0 ]
 rem --action list
 check "list shows the quarantine" has_text "$J" "$QID"
 rem --action undo --id "$QID" --confirmed
-check "undo quarantine done" [ "$(status_of "$J")" = done ]
+check "undo quarantine done" [ "$(status_of "$J")" = "done" ]
 check "file restored with same content" [ "$(sha256sum "$HOME/Downloads/invoice.pdf.sh" 2>/dev/null | awk '{ print $1 }')" = "$INV_SHA" ]
 check "file restored executable" [ -x "$HOME/Downloads/invoice.pdf.sh" ]
 check "backup marked undone" [ -f "$STATE/backups/$QID.undone" ]
@@ -210,7 +210,7 @@ check "backup marked undone" [ -f "$STATE/backups/$QID.undone" ]
 rem --action remove-profile-line --file "$HOME/.bashrc" --line "$RC_LINE"
 check "remove-profile-line dry-run changes nothing" cmp -s "$HOME/.bashrc" "$TMP/bashrc.orig"
 rem --action remove-profile-line --file "$HOME/.bashrc" --line "$RC_LINE" --confirmed
-check "remove-profile-line done" [ "$(status_of "$J")" = done ]
+check "remove-profile-line done" [ "$(status_of "$J")" = "done" ]
 PID1="$(id_of "$J")"
 check "line removed" not grep -qF -- "$RC_LINE" "$HOME/.bashrc"
 check "other lines kept" grep -qF 'alias ll="ls -alF"' "$HOME/.bashrc"
@@ -221,7 +221,7 @@ check "missing line is an error" [ "$(status_of "$J")" = error ]
 
 cp "$SR/etc/cron.d/sysupdate" "$TMP/cron.orig"
 rem --action remove-cron-line --file "$SR/etc/cron.d/sysupdate" --line "$CRON_LINE" --confirmed
-check "remove-cron-line (file) done" [ "$(status_of "$J")" = done ]
+check "remove-cron-line (file) done" [ "$(status_of "$J")" = "done" ]
 CID="$(id_of "$J")"
 check "cron line removed, comment kept" bash -c '! grep -qF -- "$1" "$2" && grep -q "^SHELL=" "$2"' _ "$CRON_LINE" "$SR/etc/cron.d/sysupdate"
 rem --action undo --id "$CID" --confirmed
@@ -232,7 +232,7 @@ PCG_NO_SYSTEMCTL=1 rem --action disable-unit --unit updater.service --user-unit
 check "disable-unit dry-run" [ "$(status_of "$J")" = dry-run ]
 check "disable-unit dry-run keeps the enable link" [ -L "$WANT" ]
 PCG_NO_SYSTEMCTL=1 rem --action disable-unit --unit updater.service --user-unit --confirmed
-check "disable-unit (no systemctl) done" [ "$(status_of "$J")" = done ]
+check "disable-unit (no systemctl) done" [ "$(status_of "$J")" = "done" ]
 UID1="$(id_of "$J")"
 check "enable link removed" not test -L "$WANT"
 PCG_NO_SYSTEMCTL=1 rem --action undo --id "$UID1" --confirmed
@@ -246,7 +246,7 @@ rem --action disable-unit --unit 'bad/name' --user-unit
 check "invalid unit name rejected" [ "$(status_of "$J")" = error ]
 
 rem --action disable-autostart --file "$HOME/.config/autostart/x.desktop" --confirmed
-check "disable-autostart (user entry) done" [ "$(status_of "$J")" = done ]
+check "disable-autostart (user entry) done" [ "$(status_of "$J")" = "done" ]
 AID="$(id_of "$J")"
 check "user autostart moved away" [ ! -e "$HOME/.config/autostart/x.desktop" ]
 R5="$TMP/r5.json"
@@ -255,7 +255,7 @@ check "re-scan no longer reports x.desktop" not has_finding "$R5" "high|medium" 
 rem --action undo --id "$AID" --confirmed
 check "undo restores the autostart" [ -f "$HOME/.config/autostart/x.desktop" ]
 rem --action disable-autostart --file "$SR/etc/xdg/autostart/pcg-tray.desktop" --confirmed
-check "disable-autostart (system entry) done" [ "$(status_of "$J")" = done ]
+check "disable-autostart (system entry) done" [ "$(status_of "$J")" = "done" ]
 OID="$(id_of "$J")"
 check "override with Hidden=true created" grep -qx 'Hidden=true' "$HOME/.config/autostart/pcg-tray.desktop"
 check "system file untouched" grep -q 'pcg-tray-test' "$SR/etc/xdg/autostart/pcg-tray.desktop"
@@ -272,7 +272,7 @@ KP=$!
 rem --action stop-process --pid "$KP"
 check "stop-process dry-run leaves it running" kill -0 "$KP"
 rem --action stop-process --pid "$KP" --confirmed
-check "stop-process done" [ "$(status_of "$J")" = done ]
+check "stop-process done" [ "$(status_of "$J")" = "done" ]
 wait "$KP" 2>/dev/null
 check "process is gone" not kill -0 "$KP" 2>/dev/null
 check "actions.log has entries" [ -s "$STATE/actions.log" ]

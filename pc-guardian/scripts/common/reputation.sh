@@ -75,4 +75,4 @@ for h in $list; do
     results="$results$item
 "
 done
-pcg_result reputation done "Looked up $count hash(es) in: $services." "$(pcg_obj services "$services" '#results' "$(printf '%s' "$results" | pcg_arr_lines)")"
+pcg_result reputation "done" "Looked up $count hash(es) in: $services." "$(pcg_obj services "$services" '#results' "$(printf '%s' "$results" | pcg_arr_lines)")"
