@@ -337,7 +337,7 @@ act_stop_process() {
     fi
     kill -0 "$PID_" 2>/dev/null || { pcg_is_root && fail "Could not signal PID $PID_."; need_root; }
     kill -TERM "$PID_" 2>/dev/null
-    local i sig=TERM
+    local sig=TERM
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
         kill -0 "$PID_" 2>/dev/null || break
         sleep 0.2

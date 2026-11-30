@@ -161,13 +161,13 @@ loc_class() {
             fi
             first=0
         done
-        if [ $n -eq 0 ] || { [ $n -eq 1 ] && [ $firstok = 1 ]; }; then LOC=home; else LOC=home-hidden; fi
+        if [ $n -eq 0 ] || { [ $n -eq 1 ] && [ $firstok = 1 ]; }; then LOC=home; else LOC="home-hidden"; fi
         return
     fi
     local -a parts
     IFS=/ read -r -a parts <<<"$p"
     for part in "${parts[@]}"; do
-        if [[ $part == .* && $part != "." && $part != ".." ]]; then LOC=hidden-system; return; fi
+        if [[ $part == .* && $part != "." && $part != ".." ]]; then LOC="hidden-system"; return; fi
     done
 }
 

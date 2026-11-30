@@ -187,7 +187,7 @@ cp "$LA" "$TMP/la.copy"
 check "disable-launch-item dry run" [ "$(status_of "$TMP/o.json")" = dry-run ]
 check "dry run left the plist in place" [ -f "$LA" ]
 "$SH" "$RM" --action disable-launch-item --path "$LA" --confirmed >"$TMP/o.json" 2>&1
-check "disable-launch-item --confirmed is "done" (agent was never loaded)" [ "$(status_of "$TMP/o.json")" = done ]
+check "disable-launch-item --confirmed is done (agent was never loaded)" [ "$(status_of "$TMP/o.json")" = "done" ]
 check "plist moved out of LaunchAgents" [ ! -e "$LA" ]
 LID="$(jsget "$TMP/o.json" 'r.data && r.data.id')"
 "$SH" "$RM" --action undo --id "$LID" --confirmed >"$TMP/o.json" 2>&1

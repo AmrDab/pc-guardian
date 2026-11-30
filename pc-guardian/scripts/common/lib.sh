@@ -234,7 +234,7 @@ pcg_backup_get() {
 }
 # JSON object of a backup record (for List / dry-run output)
 pcg_backup_json() {
-    local f="$1" k v args=""
+    local f="$1" k v
     set --
     while IFS="$(printf '\t')" read -r k v; do set -- "$@" "$k" "$(pcg_unb64 "$v")"; done <"$f"
     pcg_obj "$@"
