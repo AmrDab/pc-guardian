@@ -25,7 +25,7 @@ const PLATFORM = process.platform === 'win32' ? 'windows' : process.platform ===
 const IS_WIN = PLATFORM === 'windows';
 const SKILL_DIR = process.env.PCG_SKILL_DIR
   ? resolve(process.env.PCG_SKILL_DIR)
-  : resolve(dirname(fileURLToPath(import.meta.url)), '..', 'pc-guardian');
+  : resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'pc-guardian');
 
 const log = (...a) => console.error('[pc-guardian-mcp]', ...a);
 

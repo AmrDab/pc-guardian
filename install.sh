@@ -16,12 +16,12 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ -f "$here/pc-guardian/SKILL.md" ] || { echo "Run this from the repository root." >&2; exit 1; }
+[ -f "$here/skills/pc-guardian/SKILL.md" ] || { echo "Run this from the repository root." >&2; exit 1; }
 dest="$target/pc-guardian"
 mkdir -p "$target"
 rm -rf "$dest"
-cp -R "$here/pc-guardian" "$dest"
-chmod +x "$dest"/scripts/*/*.sh
+cp -R "$here/skills/pc-guardian" "$dest"
+chmod +x "$dest"/pcg.sh "$dest"/scripts/*/*.sh
 echo "Installed skill: $dest"
 if [ "$mcp" -eq 1 ]; then
     command -v node >/dev/null || { echo "node (>= 18) is required for the MCP server." >&2; exit 1; }

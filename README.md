@@ -2,9 +2,28 @@
 
 **A free, open-source security check-up that AI agents can run on your computer.** Think "surface-level antivirus": it looks for fake apps, malware hiding spots, browser hijacks and weak settings, explains what it finds in plain language, and fixes things only when you say yes. Every fix can be undone.
 
-It works as an **Agent Skill** (Claude Code and any agent that reads `SKILL.md`) and as an **MCP server** (any MCP client). It runs on **Windows, macOS and Linux**.
+It works as an **Agent Skill** (Claude Code, Codex, Cursor, OpenClaw and any agent that reads `SKILL.md`) and as an **MCP server** (any MCP client). It runs on **Windows (stable), macOS and Linux (beta)**.
 
 > pc-guardian is a second pair of eyes, not a replacement for a real antivirus. It cannot prove a computer is clean.
+
+## Platform status
+
+| | Status | Tested on |
+|---|---|---|
+| **Windows 10/11** | **Stable** | Real PCs (incl. admin scans, YARA memory scan, Autoruns, Sigcheck) + GitHub CI |
+| **macOS 12+** | **Beta** | GitHub CI macOS machines only, not yet on real users' Macs |
+| **Linux** (Debian/Ubuntu, Fedora/RHEL, Arch) | **Beta** | GitHub CI Ubuntu only |
+
+Known gaps on macOS and Linux today:
+- **No memory scan.** YARA scans files only; process-memory scanning (`yara-procs`) is Windows-only.
+- **No Autoruns / Sigcheck equivalents.** macOS has no single "every autostart" tool built in, and Linux has no code signatures; checks rely on Team IDs (macOS) or package ownership (Linux).
+- **Root-only checks need you.** The agent can't type a `sudo` password; it gives you the command to run in your own terminal. Windows can show a UAC prompt instead.
+- **macOS privacy permissions.** Downloads, Desktop and Documents need the terminal app to have "Files and Folders" (or Full Disk Access) permission. Without it they are skipped and listed under `skipped`, never prompted for.
+- **Linux `disable-unit` fix** is tested against a simulated systemd, not a live one.
+
+Please [open an issue](https://github.com/AmrDab/pc-guardian/issues) with any false alarm or failure on your Mac or Linux machine.
+
+**Where it can run:** on your own computer, through an agent that has a shell there (Claude Code, Codex CLI, Cursor, OpenClaw and similar). Chat apps that run skills in a cloud sandbox (for example claude.ai) would scan the sandbox, not your PC.
 
 ## What it checks
 
@@ -43,16 +62,26 @@ Checks only SHA-256 hashes, never the files themselves:
 
 ## Install
 
-### Claude Code (skill)
+### Any agent (skills.sh)
+```bash
+npx skills add AmrDab/pc-guardian -g
+```
+The [skills CLI](https://skills.sh) installs the skill for the agents it finds (Claude Code, Codex, Cursor, OpenCode and many more). `-g` installs it for your user rather than one project.
+
+### Claude Code (from a clone)
 ```powershell
 git clone https://github.com/AmrDab/pc-guardian; cd pc-guardian; .\install.ps1
 ```
 ```bash
 git clone https://github.com/AmrDab/pc-guardian && cd pc-guardian && ./install.sh
 ```
-This copies `pc-guardian/` to `~/.claude/skills/pc-guardian`. Then ask Claude: *"Is my computer safe?"*
+This copies `skills/pc-guardian/` to `~/.claude/skills/pc-guardian`. Use `-Target` / `--target` to install into another agent's skills folder. Add `-Mcp` / `--mcp` to also register the MCP server with Claude Code.
 
-Use `-Target` / `--target` to install into another agent's skills folder. Add `-Mcp` / `--mcp` to also register the MCP server with Claude Code.
+### Use it
+- Type **`/pc-guardian`** in Claude Code for a full check-up, or `/pc-guardian <file or folder>` to check one download or app.
+- Or just ask: *"Is my computer safe?"*, *"Is this download legit?"*, *"Why did my homepage change?"*
+
+A zip of the skill folder is attached to each [release](https://github.com/AmrDab/pc-guardian/releases) for agents that install skills from a folder.
 
 ### MCP server (any MCP client)
 Needs Node 18 or newer, and has no npm dependencies.
@@ -62,17 +91,18 @@ Needs Node 18 or newer, and has no npm dependencies.
 See [mcp/README.md](mcp/README.md) for Claude Desktop, Claude Code and other clients, plus the tool reference.
 
 ### Run it yourself
+One launcher, the same commands on every OS:
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File pc-guardian\scripts\windows\scan.ps1 -OutFile report.json -Html report.html
+.\skills\pc-guardian\pcg.cmd scan --out report.json --html report.html      # Windows
 ```
 ```bash
-bash pc-guardian/scripts/macos/scan.sh --out report.json --html report.html   # or scripts/linux/
+bash skills/pc-guardian/pcg.sh scan --out report.json --html report.html     # macOS, Linux, Git Bash
 ```
-Open `report.html` for a readable report. The JSON format is documented in [report-schema.md](pc-guardian/references/report-schema.md).
+Other commands: `check <path>`, `fix <action> ... [--confirmed]`, `undo <id>`, `list`, `deep <tool>`, `reputation <file>`; `pcg help` shows them all. Open `report.html` for a readable report. The JSON format is documented in [report-schema.md](skills/pc-guardian/references/report-schema.md).
 
 ## Repository layout
 ```
-pc-guardian/            the skill (SKILL.md, scripts/{windows,macos,linux,common}, references/)
+skills/pc-guardian/     the skill: SKILL.md, pcg.sh / pcg.cmd launcher, scripts/{windows,macos,linux,common}, references/
 mcp/server.mjs          zero-dependency MCP server
 tests/                  Pester (Windows), bash (macOS/Linux), node:test (MCP)
 ```
@@ -95,12 +125,11 @@ bash tests/unix/linux.sh               # or: /bin/bash tests/unix/macos.sh
 
 ## Limits
 - It is a surface scan: rootkits, firmware implants and novel or targeted malware can hide from it.
-- Some checks need admin or root (reported under `skipped`). Windows offers `-Elevate`; on macOS and Linux, run with `sudo` yourself.
-- macOS: some locations need Full Disk Access. They are skipped, never prompted for.
-- Linux has no code signatures, so fake-app detection there relies on names, locations and package ownership.
+- Some checks need admin or root (reported under `skipped`). Windows offers `scan --elevate`; on macOS and Linux, run with `sudo` yourself.
+- macOS and Linux are beta; see [Platform status](#platform-status) for their gaps.
 
 ## Contributing
 Issues and pull requests are welcome, especially for false positives, with the finding and why it is benign. Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## License
-[MIT](LICENSE). Third-party tools and rule sets keep their own licenses (see [tools.md](pc-guardian/references/tools.md)).
+[MIT](LICENSE). Third-party tools and rule sets keep their own licenses (see [tools.md](skills/pc-guardian/references/tools.md)).

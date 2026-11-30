@@ -19,7 +19,7 @@ jobs:
         shell: pwsh
         run: |
           Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
-          $r = Invoke-ScriptAnalyzer -Path pc-guardian/scripts/windows -Recurse -Severity Error
+          $r = Invoke-ScriptAnalyzer -Path skills/pc-guardian/scripts/windows -Recurse -Severity Error
           $r | Format-Table -AutoSize
           if ($r) { exit 1 }
 
@@ -37,11 +37,15 @@ jobs:
       - name: Full scan smoke test
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File pc-guardian/scripts/windows/scan.ps1 -OutFile report.json -Html report.html
+          .\skills\pc-guardian\pcg.cmd scan --out report.json --html report.html
           $r = Get-Content report.json -Raw | ConvertFrom-Json
           $r.summary | Format-List
           $r.findings | ForEach-Object { "$($_.severity) [$($_.category)] $($_.title)" }
           if ($r.meta.platform -ne 'windows') { exit 1 }
+
+      - name: Launcher test (Git Bash)
+        shell: bash
+        run: bash tests/launcher.sh
 
       - uses: actions/setup-node@v4
         with:
@@ -65,16 +69,16 @@ jobs:
       - name: Syntax check (bash -n)
         run: |
           if [ "$(uname -s)" = Darwin ]; then
-            files="pc-guardian/scripts/common/*.sh pc-guardian/scripts/macos/*.sh tests/unix/macos.sh install.sh"
+            files="skills/pc-guardian/scripts/common/*.sh skills/pc-guardian/scripts/macos/*.sh skills/pc-guardian/pcg.sh tests/unix/macos.sh tests/launcher.sh install.sh"
           else
-            files="pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh tests/unix/linux.sh install.sh"
+            files="skills/pc-guardian/scripts/common/*.sh skills/pc-guardian/scripts/linux/*.sh skills/pc-guardian/pcg.sh tests/unix/linux.sh tests/launcher.sh install.sh"
           fi
           for f in $files; do /bin/bash -n "$f" || exit 1; done
           echo "checked with bash $(/bin/bash -c 'echo $BASH_VERSION')"
 
       - name: ShellCheck
         if: runner.os == 'Linux'
-        run: shellcheck -S warning pc-guardian/scripts/common/*.sh pc-guardian/scripts/linux/*.sh pc-guardian/scripts/macos/*.sh tests/unix/*.sh install.sh
+        run: shellcheck -S warning skills/pc-guardian/scripts/common/*.sh skills/pc-guardian/scripts/linux/*.sh skills/pc-guardian/scripts/macos/*.sh skills/pc-guardian/pcg.sh tests/unix/*.sh tests/launcher.sh install.sh
 
       - name: Linux tests
         if: runner.os == 'Linux'
@@ -84,10 +88,13 @@ jobs:
         if: runner.os == 'macOS'
         run: /bin/bash tests/unix/macos.sh
 
+      - name: Launcher test
+        run: bash tests/launcher.sh
+
       - name: Full scan smoke test
         run: |
           os=linux; [ "$(uname -s)" = Darwin ] && os=macos
-          bash "pc-guardian/scripts/$os/scan.sh" --out report.json --html report.html
+          bash skills/pc-guardian/pcg.sh scan --out report.json --html report.html
           node -e "const r=JSON.parse(require('fs').readFileSync('report.json','utf8')); console.log(r.summary); r.findings.forEach(f=>console.log(f.severity,'['+f.category+']',f.title)); if(r.meta.platform!==process.argv[1]) process.exit(1)" "$os"
 
       - uses: actions/setup-node@v4

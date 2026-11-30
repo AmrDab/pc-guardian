@@ -3,7 +3,7 @@
 # Fix-state goes to a temp LOCALAPPDATA so the real one is untouched.
 
 BeforeAll {
-    $script:Win = Join-Path $PSScriptRoot '..\..\pc-guardian\scripts\windows' | Resolve-Path
+    $script:Win = Join-Path $PSScriptRoot '..\..\skills\pc-guardian\scripts\windows' | Resolve-Path
     $script:Tmp = Join-Path ([IO.Path]::GetTempPath()) ("pcg-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
     New-Item -ItemType Directory -Force -Path $script:Tmp | Out-Null
     $script:OrigLocal = $env:LOCALAPPDATA
@@ -194,5 +194,36 @@ Describe 'deep-scan.ps1' {
         $r.status | Should -Be 'done'
         @($r.data.matches | Where-Object { $_.file -like '*hit.txt' }).Count | Should -Be 1
         @($r.data.matches | Where-Object { $_.file -like '*skip.zip' }).Count | Should -Be 0
+    }
+}
+
+Describe 'pcg.cmd launcher' {
+    BeforeAll {
+        $script:Pcg = Join-Path $script:Win '..\..\pcg.cmd' | Resolve-Path
+        $script:LFx = Join-Path $script:Tmp 'launcher'
+        New-Item -ItemType Directory -Force -Path $script:LFx | Out-Null
+        New-Stub (Join-Path $script:LFx 'invoice.pdf.exe')
+        Set-Content -LiteralPath (Join-Path $script:LFx 'note.txt') -Value 'hello'
+        function Invoke-Pcg([string[]]$PcgArgs) {
+            $out = & $script:Pcg @PcgArgs 2>$null | Out-String
+            [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+        }
+    }
+    It 'checks a folder with the same commands as pcg.sh' {
+        $json = Join-Path $script:Tmp 'pcg-check.json'
+        (Invoke-Pcg @('check', $script:LFx, '--out', $json)).Code | Should -Be 0
+        $r = Get-Content -LiteralPath $json -Raw | ConvertFrom-Json
+        @($r.findings | Where-Object { $_.title -like "Double file extension*invoice.pdf.exe*" }).Count | Should -Be 1
+    }
+    It 'maps --kebab-case options and actions to the PowerShell scripts' {
+        $r = (Invoke-Pcg @('fix', 'stop-process', '--pid', "$PID")).Out | ConvertFrom-Json
+        $r.action | Should -Be 'StopProcess'
+        $r.status | Should -Be 'dry-run'
+        (Invoke-Pcg @('scan', '--checks', 'hardening', '--recent-days', '7', '--out', (Join-Path $script:Tmp 'pcg-scan.json'))).Code | Should -Be 0
+    }
+    It 'fails fast instead of prompting for a missing argument' {
+        (Invoke-Pcg @('deep')).Code | Should -Be 2
+        (Invoke-Pcg @('undo')).Code | Should -Be 2
+        (Invoke-Pcg @('nonsense')).Code | Should -Be 2
     }
 }

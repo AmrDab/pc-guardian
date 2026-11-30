@@ -2,7 +2,7 @@
 
 An MCP server that lets any MCP-capable agent (Claude Code, Claude Desktop, other agent apps) run **pc-guardian**, a free surface-level antivirus check-up. It scans the computer read-only and fixes things only after the user says yes.
 
-The server is a thin, strict wrapper around the pc-guardian scripts. Windows uses PowerShell scripts; macOS and Linux use bash scripts. All of them are in `../pc-guardian/scripts/`.
+The server is a thin, strict wrapper around the pc-guardian scripts. Windows uses PowerShell scripts; macOS and Linux use bash scripts. All of them are in `../skills/pc-guardian/scripts/`.
 
 ## Requirements
 

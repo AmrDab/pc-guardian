@@ -6,7 +6,7 @@
 #   bash tests/unix/linux.sh
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-LNX="$ROOT/pc-guardian/scripts/linux"
+LNX="$ROOT/skills/pc-guardian/scripts/linux"
 REAL_HOME="$HOME"
 REAL_XDG_CONFIG_HOME="${XDG_CONFIG_HOME-__unset__}"
 fails=0
@@ -318,7 +318,7 @@ check "full scan JSON is valid" valid_json "$RF"
 check "full scan meta.platform == linux" [ "$(jsfield "$RF" meta.platform)" = linux ]
 check "full scan ran all checks" [ "$(jsfield "$RF" meta.checks)" = '["processes","persistence","accounts","network","files","browser","hardening"]' ]
 check "full scan finished in under 3 minutes" [ $(($(date +%s) - start)) -lt 180 ]
-if [ -f "$ROOT/pc-guardian/scripts/common/report-template.html" ]; then check "HTML report written" [ -s "$TMP/full.html" ]; fi
+if [ -f "$ROOT/skills/pc-guardian/scripts/common/report-template.html" ]; then check "HTML report written" [ -s "$TMP/full.html" ]; fi
 show_findings "$RF"
 nhigh="$(jsfield "$RF" summary.high)"
 if [ "$nhigh" != 0 ]; then

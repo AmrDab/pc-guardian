@@ -12,7 +12,7 @@ param(
     [switch]$Mcp
 )
 $ErrorActionPreference = 'Stop'
-$src = Join-Path $PSScriptRoot 'pc-guardian'
+$src = Join-Path $PSScriptRoot 'skills\pc-guardian'
 if (-not (Test-Path -LiteralPath (Join-Path $src 'SKILL.md'))) { throw "Run this from the repository root (pc-guardian\SKILL.md not found next to it)." }
 $dest = Join-Path $Target 'pc-guardian'
 New-Item -ItemType Directory -Force -Path $Target | Out-Null

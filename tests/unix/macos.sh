@@ -6,7 +6,7 @@
 #   bash tests/unix/macos.sh            # PCG_TEST_BASH=/path/to/bash to use another bash
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-MAC="$ROOT/pc-guardian/scripts/macos"
+MAC="$ROOT/skills/pc-guardian/scripts/macos"
 SH="${PCG_TEST_BASH:-/bin/bash}"
 REAL_HOME="$HOME"
 fails=0
@@ -232,7 +232,7 @@ export HOME="$REAL_HOME"
 unset PCG_SYSROOT
 R3="$TMP/full.json"
 args=(--out "$R3")
-[ -f "$ROOT/pc-guardian/scripts/common/report-template.html" ] && args+=(--html "$TMP/full.html")
+[ -f "$ROOT/skills/pc-guardian/scripts/common/report-template.html" ] && args+=(--html "$TMP/full.html")
 start=$(date +%s)
 "$SH" "$MAC/scan.sh" "${args[@]}" >"$TMP/scan3.log" 2>&1
 rc=$?

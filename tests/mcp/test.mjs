@@ -13,7 +13,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SERVER = join(ROOT, 'mcp', 'server.mjs');
 const PLATFORM = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux';
 const EXT = PLATFORM === 'windows' ? 'ps1' : 'sh';
-const script = (name) => join(ROOT, 'pc-guardian', 'scripts', PLATFORM, `${name}.${EXT}`);
+const script = (name) => join(ROOT, 'skills', 'pc-guardian', 'scripts', PLATFORM, `${name}.${EXT}`);
 const missing = (name) => (existsSync(script(name)) ? false : `${script(name)} not present yet`);
 
 function startServer() {
