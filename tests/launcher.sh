@@ -24,6 +24,7 @@ check() { # check <name> <command...>
     shift
     if "$@"; then echo "PASS: $n"; passes=$((passes + 1)); else echo "FAIL: $n"; fails=$((fails + 1)); fi
 }
+not() { ! "$@"; }
 has() { grep -Eq -- "$2" "$1"; }                     # has <file> <regex>
 status_is() { grep -Eq "\"status\": *\"$2\"" "$1"; } # PowerShell pads "status":  "x"
 
@@ -50,8 +51,15 @@ bash "$PCG" fix quarantine --path "$TMP/fx/note.txt" >"$TMP/fix.json"
 check "fix is a dry run without --confirmed" status_is "$TMP/fix.json" dry-run
 check "dry run left the file in place" [ -f "$TMP/fx/note.txt" ]
 
+# A machine-derived value with quotes must stay one literal value, never become an extra --confirmed.
+for bad in "$TMP/fx/note.txt\" --confirmed \"" "$TMP/fx/note.txt\" -Confirmed"; do
+    bash "$PCG" fix quarantine --path "$bad" >"$TMP/inj.json" 2>/dev/null
+    check "a quoted confirm flag inside a value is not obeyed: [$bad]" not status_is "$TMP/inj.json" "done"
+done
+check "the injection attempts left the file in place" [ -f "$TMP/fx/note.txt" ]
+
 bash "$PCG" fix quarantine --path "$TMP/fx/note.txt" --confirmed >"$TMP/fixc.json"
-check "fix --confirmed quarantines" status_is "$TMP/fixc.json" done
+check "fix --confirmed quarantines" status_is "$TMP/fixc.json" "done"
 check "quarantined file is gone" [ ! -e "$TMP/fx/note.txt" ]
 id="$(sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' "$TMP/fixc.json" | head -n 1)"
 check "fix result has an undo id" [ -n "$id" ]

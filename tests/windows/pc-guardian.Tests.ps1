@@ -205,6 +205,7 @@ Describe 'pcg.cmd launcher' {
         New-Stub (Join-Path $script:LFx 'invoice.pdf.exe')
         Set-Content -LiteralPath (Join-Path $script:LFx 'note.txt') -Value 'hello'
         function Invoke-Pcg([string[]]$PcgArgs) {
+            $ErrorActionPreference = 'Continue'   # usage errors go to stderr; don't let PS 5.1 turn them into exceptions
             $out = & $script:Pcg @PcgArgs 2>$null | Out-String
             [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
         }

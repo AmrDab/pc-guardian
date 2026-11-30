@@ -79,11 +79,12 @@ switch ($command) {
 }
 if ($pos.Count) { [Console]::Error.WriteLine("Unexpected argument(s): $($pos -join ' ')"); exit 2 }
 
-# A child process, so the exit code is the script's own (the scripts split "a,b" lists themselves).
-$argv = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot "$target.ps1"))
-foreach ($k in $p.Keys) {
-    $argv += "-$k"
-    if ($p[$k] -isnot [bool]) { $argv += (@($p[$k]) -join ',') }
-}
-& powershell.exe @argv
-exit $LASTEXITCODE
+# In-process with real splatting: values are never re-parsed as a command line, so a scanned name
+# such as 'x" -Confirmed "' stays one literal value and cannot turn a dry run into a change.
+$global:LASTEXITCODE = 0
+try { & (Join-Path $PSScriptRoot "$target.ps1") @p; $ok = $? }
+catch { [Console]::Error.WriteLine($_.Exception.Message); $ok = $false; $global:LASTEXITCODE = 1 }
+# Success means 0, even if a native tool inside the script left another code behind.
+if ($ok) { exit 0 }
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+exit 1
