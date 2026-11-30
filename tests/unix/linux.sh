@@ -84,11 +84,12 @@ for s in scan.sh remediate.sh deep-scan.sh; do check "syntax $s (bash -n)" bash 
 
 # ------------------------------------------------------------------ fixtures
 TMP="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/pcgtest.XXXXXX")" && pwd -P)"
-BIN="/tmp/pcg-test-sleep-$$"
+BIN=""
+BDIR=""
 SPID=""
 cleanup() {
     [ -n "$SPID" ] && kill "$SPID" 2>/dev/null
-    rm -f "$BIN"
+    [ -n "$BDIR" ] && rm -rf "$BDIR"
     chmod -R u+rwX "$TMP" 2>/dev/null
     rm -rf "$TMP"
 }
@@ -161,12 +162,14 @@ check "unknown check is rejected (exit 2)" [ $? -eq 2 ]
 
 # ------------------------------------------------------------------ processes
 echo "== processes: program from a temp folder, then deleted while running"
-# Some runners mount /tmp noexec, and some coreutils builds are multi-call binaries that pick the
-# applet from argv[0]; so try each temp folder and keep argv[0] = "sleep" (exec -a).
+# Some coreutils builds (e.g. uutils on newer Ubuntu images) are multi-call binaries that pick the
+# command from the executable's file name, so the copy must be named exactly "sleep" (in a unique folder).
+# Some machines mount /tmp noexec, so try each temp folder.
 SPID=""
 for d in /tmp /var/tmp /dev/shm; do
-    BIN="$d/pcg-test-sleep-$$"
-    { cp /bin/sleep "$BIN" && chmod +x "$BIN"; } 2>/dev/null || continue
+    BDIR="$d/pcg-test-$$"
+    BIN="$BDIR/sleep"
+    { mkdir -p "$BDIR" && cp /bin/sleep "$BIN" && chmod +x "$BIN"; } 2>/dev/null || continue
     (exec -a sleep "$BIN" 300) 2>"$TMP/sleep.err" &
     SPID=$!
     sleep 1
@@ -176,17 +179,17 @@ for d in /tmp /var/tmp /dev/shm; do
     # diagnostics for CI logs
     if kill -0 "$SPID" 2>/dev/null; then echo "   (process alive: $(tr '\0' ' ' <"/proc/$SPID/cmdline" 2>&1); stat: $(awk '{print $3}' "/proc/$SPID/stat" 2>&1))"
     else wait "$SPID"; echo "   (process exited with $?; stderr: $(head -c 300 "$TMP/sleep.err"); file: $(ls -l "$BIN" 2>&1); mount: $(findmnt -no OPTIONS -T "$d" 2>&1))"; fi
-    kill "$SPID" 2>/dev/null; rm -f "$BIN"; SPID=""
+    kill "$SPID" 2>/dev/null; rm -rf "$BDIR"; SPID=""
 done
 if [ -n "$SPID" ]; then
     R3="$TMP/r3.json"
     bash "$LNX/scan.sh" --checks processes --out "$R3" >/dev/null 2>&1
     check "processes JSON is valid" valid_json "$R3"
-    check "program running from a temp folder is high" has_finding "$R3" high processes "pcg-test-sleep-$$"
-    rm -f "$BIN"
+    check "program running from a temp folder is high" has_finding "$R3" high processes "pcg-test-$$/sleep"
+    [ -n "$BDIR" ] && rm -rf "$BDIR"
     R4="$TMP/r4.json"
     bash "$LNX/scan.sh" --checks processes --out "$R4" >/dev/null 2>&1
-    check "deleted program file of a running process is high" has_finding "$R4" high processes "pcg-test-sleep-$$ (deleted)"
+    check "deleted program file of a running process is high" has_finding "$R4" high processes "pcg-test-$$/sleep (deleted)"
     show_findings "$R4"
 else
     fail "could not run a copied program from /tmp, /var/tmp or /dev/shm on this machine"
