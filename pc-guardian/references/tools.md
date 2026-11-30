@@ -24,6 +24,21 @@ Everything below is free, and most of it is open source.
   - Use `-Tool clamav` for archives, since it unpacks them.
   - A YARA hit on a single huge or compressed file is weak evidence on its own.
 - `-Rules <file.yar>` scans with your own rules instead of YARA-Forge.
+- **`-Tool yara-procs`** scans the **memory** of running programs that have no valid signature. This catches fileless or self-unpacking malware.
+  - It scans at most 15 processes, 20 s each (one process with a lot of memory takes about 30–40 s to scan fully). Pass `-ProcessId` for one specific process.
+  - Protected and other users' processes need admin.
+
+## macOS and Linux (`deep-scan.sh`)
+
+| Tool | macOS | Linux | Notes |
+|---|---|---|---|
+| YARA + YARA-Forge core | `brew install yara` | apt/dnf/pacman/zypper `yara` | Same skip rules as Windows (archives, .dmg/.pkg/.deb/.rpm/AppImage, files over 256 MB) |
+| ClamAV | `brew install clamav` | `clamav` package | Private `freshclam.conf` and signature folder under the state folder |
+| rkhunter / chkrootkit | — | package manager | Rootkit checks; need root |
+| Lynis | — | package manager | Security audit; needs root for a full run |
+| outdated | `softwareupdate -l`, `brew outdated` | apt / dnf / pacman / zypper, plus flatpak / snap | Lists only; updating is the user's call |
+
+Installs that need `sudo` return the exact command for the user to run in their own terminal. The agent never types passwords.
 - **Autoruns** lists entries that point to missing files under `missing_target`. Windows placeholders (Known DLLs, old drivers) are hidden. Store apps are not flagged as "Not verified".
 - ClamAV signatures (~300 MB) go in `%LOCALAPPDATA%\pc-guardian\clamav\db`, with our own `freshclam.conf`, so no admin is needed after install. The ClamAV MSI install itself shows a UAC prompt.
 - **VirusTotal with Sysinternals:** `-VirusTotal` adds `-v -vt`, which does hash lookups only. Never pass `-vs` or `-vr`: `-vs` uploads unknown files.
