@@ -160,29 +160,33 @@ bash "$LNX/scan.sh" --checks nope >/dev/null 2>&1
 check "unknown check is rejected (exit 2)" [ $? -eq 2 ]
 
 # ------------------------------------------------------------------ processes
-echo "== processes: program from /tmp, then deleted while running"
-if cp /bin/sleep "$BIN" 2>/dev/null && chmod +x "$BIN"; then
-    "$BIN" 300 &
+echo "== processes: program from a temp folder, then deleted while running"
+# Some runners mount /tmp noexec, and some coreutils builds are multi-call binaries that pick the
+# applet from argv[0]; so try each temp folder and keep argv[0] = "sleep" (exec -a).
+SPID=""
+for d in /tmp /var/tmp /dev/shm; do
+    BIN="$d/pcg-test-sleep-$$"
+    { cp /bin/sleep "$BIN" && chmod +x "$BIN"; } 2>/dev/null || continue
+    (exec -a sleep "$BIN" 300) &
     SPID=$!
     sleep 1
     EXE="$(readlink "/proc/$SPID/exe" 2>/dev/null)"
-    echo "   started PID $SPID, /proc exe -> ${EXE:-<none>}"
-    # readlink resolves symlinks (e.g. /tmp -> /private/tmp style setups), so compare resolved paths
-    if [ -d "/proc/$SPID" ] && [ "$EXE" = "$(readlink -f "$BIN")" ]; then
-        R3="$TMP/r3.json"
-        bash "$LNX/scan.sh" --checks processes --out "$R3" >/dev/null 2>&1
-        check "processes JSON is valid" valid_json "$R3"
-        check "program running from /tmp is high" has_finding "$R3" high processes "pcg-test-sleep-$$"
-        rm -f "$BIN"
-        R4="$TMP/r4.json"
-        bash "$LNX/scan.sh" --checks processes --out "$R4" >/dev/null 2>&1
-        check "deleted program file of a running process is high" has_finding "$R4" high processes "pcg-test-sleep-$$ (deleted)"
-        show_findings "$R4"
-    else
-        fail "could not start the test process from $BIN (noexec /tmp?)"
-    fi
+    echo "   tried $d: PID $SPID, /proc exe -> ${EXE:-<none>}"
+    [ -n "$EXE" ] && [ "$EXE" = "$(readlink -f "$BIN")" ] && break
+    kill "$SPID" 2>/dev/null; rm -f "$BIN"; SPID=""
+done
+if [ -n "$SPID" ]; then
+    R3="$TMP/r3.json"
+    bash "$LNX/scan.sh" --checks processes --out "$R3" >/dev/null 2>&1
+    check "processes JSON is valid" valid_json "$R3"
+    check "program running from a temp folder is high" has_finding "$R3" high processes "pcg-test-sleep-$$"
+    rm -f "$BIN"
+    R4="$TMP/r4.json"
+    bash "$LNX/scan.sh" --checks processes --out "$R4" >/dev/null 2>&1
+    check "deleted program file of a running process is high" has_finding "$R4" high processes "pcg-test-sleep-$$ (deleted)"
+    show_findings "$R4"
 else
-    fail "could not copy /bin/sleep to $BIN"
+    fail "could not run a copied program from /tmp, /var/tmp or /dev/shm on this machine"
 fi
 
 # ------------------------------------------------------------------ remediate
