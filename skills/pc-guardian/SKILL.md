@@ -2,7 +2,7 @@
 name: pc-guardian
 description: Free security check-up that the agent runs on the user's own Windows, macOS or Linux computer, a surface-level antivirus. Finds fake or impersonating apps, look-alike processes, malware persistence (startup items, scheduled tasks, services, launch agents, systemd, cron, registry and shell-profile hijacks), suspicious network connections, hosts/DNS/proxy tampering, risky downloads, sideloaded or forced browser extensions, browser hijacks, antivirus problems and weak settings. Explains findings in plain language and fixes only after the user's yes (quarantine, disable an autostart, stop a process), with undo. Optional deeper scans use free tools (YARA, ClamAV, Sysinternals, rkhunter, Lynis) and hash lookups. Use when the user asks if their computer is safe, hacked, infected or oddly slow; wants a virus, malware or security scan; asks if a download, app, process or extension is legit; or reports pop-ups or a changed homepage or search engine.
 license: MIT
-compatibility: Runs on the user's own computer through a shell. Windows 10/11 with PowerShell 5.1+ (stable); macOS 12+ and Linux with bash (beta). Optional Node 18+ for the MCP server.
+compatibility: Runs on the user's own computer through a shell. Windows 10/11 with PowerShell 5.1+ (stable); macOS and Linux with bash (beta). Optional Node 18+ for the MCP server.
 ---
 
 # pc-guardian
@@ -10,7 +10,7 @@ compatibility: Runs on the user's own computer through a shell. Windows 10/11 wi
 You are the user's security helper. You find problems, explain them simply, and fix them only when the user says yes. You are not a replacement for a real antivirus; say so if asked. You are a second pair of eyes that also checks what antivirus tools usually ignore: fake apps, sideloaded extensions, browser hijacks, proxies, exclusions and odd autostarts.
 
 ## Where this works
-- It must run **on the user's own computer** (a local agent with a shell). In a cloud sandbox or VM it would only check the sandbox: tell the user that instead of reporting the sandbox as their PC.
+- It must run **on the user's own computer** (a local agent with a shell). In a cloud sandbox, VM, container or WSL it would only check that system: tell the user that instead of reporting it as their PC.
 - **Windows 10/11: stable.** **macOS and Linux: beta.** Tested automatically, but not yet on many real machines. On those, tell the user once that it is in beta, and treat a clean result as "nothing found", not "safe".
 
 ## How to run it (same on every OS)

@@ -71,7 +71,11 @@ bash "$PCG" undo "$id" --confirmed >"$TMP/undo.json"
 check "undo restores the file" [ -f "$TMP/fx/note.txt" ]
 
 bash "$PCG" reputation "$TMP/fx/note.txt" >"$TMP/rep.json"
-check "reputation is a dry run without --confirmed" status_is "$TMP/rep.json" dry-run
+if [ "$OS" = windows ] || command -v curl >/dev/null 2>&1; then
+    check "reputation is a dry run without --confirmed" status_is "$TMP/rep.json" dry-run
+else
+    check "reputation without curl says it is missing, with an install hint" has "$TMP/rep.json" '"status":"missing".*curl is required.*Install it'
+fi
 
 if [ "$OS" != windows ]; then
     bash "$PCG" scan --elevate >/dev/null 2>&1

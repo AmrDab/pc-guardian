@@ -10,9 +10,11 @@ It works as an **Agent Skill** (Claude Code, Codex, Cursor, OpenClaw and any age
 
 | | Status | Tested on |
 |---|---|---|
-| **Windows 10/11** | **Stable** | Real PCs (incl. admin scans, YARA memory scan, Autoruns, Sigcheck) + GitHub CI |
-| **macOS 12+** | **Beta** | GitHub CI macOS machines only, not yet on real users' Macs |
-| **Linux** (Debian/Ubuntu, Fedora/RHEL, Arch) | **Beta** | GitHub CI Ubuntu only |
+| **Windows 10/11** | **Stable** | Real Windows 11 PCs (incl. admin scans, YARA memory scan, Autoruns, Sigcheck), plus CI on Windows Server 2022 and 2025 |
+| **macOS** | **Beta** | CI only: macOS 26 (Apple silicon) and macOS 15 (Intel). Not yet on real users' Macs |
+| **Linux** | **Beta** | CI only: Ubuntu 26.04, 22.04 and 24.04 on ARM, plus Fedora, Arch and Debian containers run as a normal user. Not yet on real desktops |
+
+Every push runs the same tests on all of these. The launcher (`pcg.sh` / `pcg.cmd`) gives the same commands and JSON output everywhere; what each OS can check and fix differs because the places malware hides differ (registry vs. launch agents vs. systemd).
 
 Known gaps on macOS and Linux today:
 - **No memory scan.** YARA scans files only; process-memory scanning (`yara-procs`) is Windows-only.
@@ -23,7 +25,7 @@ Known gaps on macOS and Linux today:
 
 Please [open an issue](https://github.com/AmrDab/pc-guardian/issues) with any false alarm or failure on your Mac or Linux machine.
 
-**Where it can run:** on your own computer, through an agent that has a shell there (Claude Code, Codex CLI, Cursor, OpenClaw and similar). Chat apps that run skills in a cloud sandbox (for example claude.ai) would scan the sandbox, not your PC.
+**Where it can run:** on your own computer, through an agent that has a shell there (Claude Code, Codex CLI, Cursor, OpenClaw and similar). Chat apps that run skills in a cloud sandbox (for example claude.ai) would scan the sandbox, not your PC. The same goes for an agent running inside WSL or a container: it checks that Linux system, not the Windows around it. Run it from Windows itself to check Windows.
 
 ## What it checks
 

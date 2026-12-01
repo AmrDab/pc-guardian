@@ -27,7 +27,7 @@ for h in $hashes; do
     case " $list " in *" $h "*) ;; *) list="$list $h" ;; esac
 done
 [ -n "$list" ] || { pcg_result reputation error 'Give --path or --sha256 (64 hex characters).'; exit 1; }
-pcg_has curl || { pcg_result reputation missing 'curl is required for reputation lookups.'; exit 2; }
+pcg_has curl || { pcg_result reputation missing 'curl is required for reputation lookups. Install it with the package manager (e.g. sudo apt install curl), then retry.'; exit 2; }
 
 services="CIRCL hashlookup"
 [ -n "${ABUSECH_AUTH_KEY:-}" ] && services="$services, MalwareBazaar"
