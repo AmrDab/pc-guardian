@@ -180,8 +180,10 @@ Describe 'deep-scan.ps1' {
     # winget installs tools under the real LOCALAPPDATA, so use it here (these tests write no fix-state).
     BeforeAll { $script:TestLocal = $env:LOCALAPPDATA; $env:LOCALAPPDATA = $script:OrigLocal }
     AfterAll { $env:LOCALAPPDATA = $script:TestLocal }
-    It 'install is a dry run without -Confirmed (or already installed)' {
-        (Invoke-Script 'deep-scan.ps1' @('-Tool', 'install', '-Package', 'yara')).status | Should -BeIn @('dry-run', 'ok')
+    It 'install is a dry run without -Confirmed (or already installed; or a clear error without winget)' {
+        $r = Invoke-Script 'deep-scan.ps1' @('-Tool', 'install', '-Package', 'yara')
+        if (Get-Command winget -ErrorAction SilentlyContinue) { $r.status | Should -BeIn @('dry-run', 'ok') }
+        else { $r.status | Should -Be 'error'; $r.message | Should -Match 'winget is not available' }   # e.g. Windows Server
     }
     It 'YARA finds a known marker through the scan list (when YARA is installed)' {
         $probe = Invoke-Script 'deep-scan.ps1' @('-Tool', 'yara', '-Path', $script:Tmp, '-Rules', 'C:\nonexistent.yar')

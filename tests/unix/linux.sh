@@ -55,7 +55,7 @@ has_finding() {
         python3 -c '
 import json, re, sys
 r = json.load(open(sys.argv[1])); sev, cat, needle = sys.argv[2:5]
-sys.exit(0 if any(re.fullmatch(sev, f["severity"]) and f["category"] == cat and needle in json.dumps(f, ensure_ascii=False) for f in r["findings"]) else 1)' "$@" 2>/dev/null
+sys.exit(0 if any(re.fullmatch(sev, f["severity"]) and f["category"] == cat and needle in json.dumps(f, ensure_ascii=False, separators=(",", ":")) for f in r["findings"]) else 1)' "$@" 2>/dev/null
     fi
 }
 has_text() { grep -qF -- "$2" "$1"; }

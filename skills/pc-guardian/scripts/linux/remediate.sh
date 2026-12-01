@@ -86,10 +86,13 @@ abspath() { # absolute path without following a final symlink
     if [ "$d" = / ]; then printf '/%s' "$b"; else printf '%s/%s' "$d" "$b"; fi
 }
 pkg_of() {
-    if pcg_has dpkg && [ -d /var/lib/dpkg/info ]; then dpkg -S "$1" 2>/dev/null | awk -F': ' '!/^diversion/ { print $1; exit }'
-    elif pcg_has rpm && rpm -q rpm >/dev/null 2>&1; then rpm -qf --qf '%{NAME}\n' "$1" 2>/dev/null | head -n 1
-    elif pcg_has pacman; then pacman -Qqo "$1" 2>/dev/null | head -n 1
+    local o=""
+    if pcg_has dpkg && [ -d /var/lib/dpkg/info ]; then o="$(dpkg -S "$1" 2>/dev/null | awk -F': ' '!/^diversion/ { print $1; exit }')"
+    # rpm prints "file X is not owned by any package" on stdout (exit 1): trust output only on success.
+    elif pcg_has rpm && rpm -q rpm >/dev/null 2>&1; then o="$(rpm -qf --qf '%{NAME}\n' "$1" 2>/dev/null)" || o=""
+    elif pcg_has pacman; then o="$(pacman -Qqo "$1" 2>/dev/null)" || o=""
     fi
+    [ -n "$o" ] && printf '%s\n' "${o%%$'\n'*}"
     return 0
 }
 sha_of() { pcg_sha256 "$1"; }

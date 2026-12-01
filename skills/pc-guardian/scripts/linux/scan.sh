@@ -197,8 +197,9 @@ pkg_owner() {
         for c in "${cands[@]}"; do
             case "$PKG_TOOL" in
                 dpkg) o="$(dpkg -S "$c" 2>/dev/null | awk -F': ' '!/^diversion/ { print $1; exit }')" ;;
-                rpm) o="$(rpm -qf --qf '%{NAME}\n' "$c" 2>/dev/null | head -n 1)" || o="" ;;
-                pacman) o="$(pacman -Qqo "$c" 2>/dev/null | head -n 1)" || o="" ;;
+                # rpm prints "file X is not owned by any package" on stdout (exit 1): trust output only on success.
+                rpm) o="$(rpm -qf --qf '%{NAME}\n' "$c" 2>/dev/null)" && o="${o%%$'\n'*}" || o="" ;;
+                pacman) o="$(pacman -Qqo "$c" 2>/dev/null)" && o="${o%%$'\n'*}" || o="" ;;
             esac
             [ -n "$o" ] && break
         done
