@@ -10,7 +10,12 @@ permissions:
 
 jobs:
   windows:
-    runs-on: windows-latest
+    name: windows (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +63,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Linux: current, older and ARM. macOS: current (Apple silicon) and macOS 15 on Intel.
+        os: [ubuntu-latest, ubuntu-22.04, ubuntu-24.04-arm, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -77,7 +83,7 @@ jobs:
           echo "checked with bash $(/bin/bash -c 'echo $BASH_VERSION')"
 
       - name: ShellCheck
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: shellcheck -S warning skills/pc-guardian/scripts/common/*.sh skills/pc-guardian/scripts/linux/*.sh skills/pc-guardian/scripts/macos/*.sh skills/pc-guardian/pcg.sh tests/unix/*.sh tests/launcher.sh install.sh
 
       - name: Linux tests
@@ -103,3 +109,29 @@ jobs:
 
       - name: MCP server tests
         run: node --test tests/mcp/test.mjs
+
+  # Other Linux families in containers, run as a normal (non-root) user like a real desktop.
+  linux-distros:
+    name: linux (${{ matrix.image }})
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['fedora:latest', 'archlinux:latest', 'debian:stable']
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 30
+    steps:
+      - name: Install the base tools a desktop has
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y bash git python3 procps-ng iproute findutils file which util-linux
+          elif command -v pacman >/dev/null; then pacman -Syu --noconfirm bash git python procps-ng iproute2 findutils file which util-linux
+          else apt-get update && apt-get install -y bash git python3 procps iproute2 findutils file util-linux; fi
+
+      - uses: actions/checkout@v4
+
+      - name: Linux tests, launcher test and a full scan (as a normal user)
+        run: |
+          useradd -m tester
+          cp -r "$GITHUB_WORKSPACE" /home/tester/repo && chown -R tester /home/tester/repo
+          runuser -u tester -- bash -c 'cd ~/repo && bash tests/unix/linux.sh && bash tests/launcher.sh && bash skills/pc-guardian/pcg.sh scan --out /tmp/report.json'
+          python3 -c "import json; r = json.load(open('/tmp/report.json')); print(r['summary']); [print(f['severity'], '[' + f['category'] + ']', f['title']) for f in r['findings']]; assert r['meta']['platform'] == 'linux'"

@@ -81,9 +81,12 @@ if ($pos.Count) { [Console]::Error.WriteLine("Unexpected argument(s): $($pos -jo
 
 # In-process with real splatting: values are never re-parsed as a command line, so a scanned name
 # such as 'x" -Confirmed "' stays one literal value and cannot turn a dry run into a change.
+# No try/catch here: a caller's try makes every small per-file error inside the script fatal.
+# The script runs exactly as it would on its own, and its own throws still end the run with exit 1.
+$ErrorActionPreference = 'Continue'
 $global:LASTEXITCODE = 0
-try { & (Join-Path $PSScriptRoot "$target.ps1") @p; $ok = $? }
-catch { [Console]::Error.WriteLine($_.Exception.Message); $ok = $false; $global:LASTEXITCODE = 1 }
+& (Join-Path $PSScriptRoot "$target.ps1") @p
+$ok = $?
 # Success means 0, even if a native tool inside the script left another code behind.
 if ($ok) { exit 0 }
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

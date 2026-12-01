@@ -222,6 +222,28 @@ Describe 'pcg.cmd launcher' {
         $r.status | Should -Be 'dry-run'
         (Invoke-Pcg @('scan', '--checks', 'hardening', '--recent-days', '7', '--out', (Join-Path $script:Tmp 'pcg-scan.json'))).Code | Should -Be 0
     }
+    It 'keeps scanning past a file it cannot read (one bad file must not abort the scan)' {
+        $dir = Join-Path $script:Tmp 'launcher-locked'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $locked = Join-Path $dir 'locked.exe'
+        New-Stub $locked
+        New-Stub (Join-Path $dir 'invoice.pdf.exe')
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $acl = Get-Acl -LiteralPath $locked
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'Read', 'Deny')))
+        Set-Acl -LiteralPath $locked -AclObject $acl
+        try {
+            $json = Join-Path $script:Tmp 'pcg-locked.json'
+            (Invoke-Pcg @('check', $dir, '--out', $json)).Code | Should -Be 0
+            $r = Get-Content -LiteralPath $json -Raw | ConvertFrom-Json
+            @($r.findings | Where-Object { $_.title -like '*invoice.pdf.exe*' }).Count | Should -Be 1
+        }
+        finally {
+            $acl = Get-Acl -LiteralPath $locked
+            $acl.Access | Where-Object { $_.AccessControlType -eq 'Deny' } | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
+            Set-Acl -LiteralPath $locked -AclObject $acl
+        }
+    }
     It 'fails fast instead of prompting for a missing argument' {
         (Invoke-Pcg @('deep')).Code | Should -Be 2
         (Invoke-Pcg @('undo')).Code | Should -Be 2
