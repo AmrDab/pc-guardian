@@ -125,6 +125,11 @@ node --test tests/mcp/test.mjs
 bash tests/unix/linux.sh               # or: /bin/bash tests/unix/macos.sh
 ```
 
+**Try it on your own Mac** (needs nothing beyond a stock Mac; writes `~/Desktop/pc-guardian-mac-test/summary.txt`, which you can attach to an issue):
+```bash
+cd ~/Downloads && curl -L https://github.com/AmrDab/pc-guardian/archive/refs/heads/main.tar.gz | tar xz && /bin/bash pc-guardian-main/tests/field-test-macos.sh
+```
+
 ## Limits
 - It is a surface scan: rootkits, firmware implants and novel or targeted malware can hide from it.
 - Some checks need admin or root (reported under `skipped`). Windows offers `scan --elevate`; on macOS and Linux, run with `sudo` yourself.

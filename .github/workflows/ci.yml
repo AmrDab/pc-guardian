@@ -90,6 +90,17 @@ jobs:
         if: runner.os == 'Linux'
         run: bash tests/unix/linux.sh
 
+      - name: Real-Mac field test script
+        if: runner.os == 'macOS'
+        env:
+          PCG_FIELD_OUT: ${{ runner.temp }}/field
+        run: |
+          /bin/bash tests/field-test-macos.sh
+          f="$PCG_FIELD_OUT/summary.txt"
+          grep -q "flags a fake 'invoice.pdf.command'" "$f"
+          grep -Eq '== [0-9]+ passed, 0 failed' "$f"
+          ! grep -q '(no report' "$f"
+
       - name: macOS tests (system bash 3.2)
         if: runner.os == 'macOS'
         run: /bin/bash tests/unix/macos.sh
