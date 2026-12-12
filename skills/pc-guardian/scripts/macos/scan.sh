@@ -279,6 +279,10 @@ sig_desc() {
     esac
 }
 
+# -safe turns off the sqlite3 shell's file and command functions (3.37+).
+SQLITE_SAFE=""
+if command -v sqlite3 >/dev/null 2>&1 && sqlite3 -safe :memory: 'select 1' >/dev/null 2>&1; then SQLITE_SAFE="-safe"; fi
+
 # q_origin <path>: sets Q_FROM (download URL) and Q_AGENT (app that downloaded it) from the quarantine flag.
 q_origin() {
     local q uuid r
@@ -287,8 +291,12 @@ q_origin() {
     q="$(xattr -p com.apple.quarantine "$1" 2>/dev/null)" || return 0
     Q_AGENT="$(printf '%s' "$q" | cut -d ';' -f 3)"
     uuid="$(printf '%s' "$q" | cut -d ';' -f 4)"
-    if [ -f "$QDB" ] && pcg_has sqlite3 && printf '%s' "$uuid" | grep -Eq '^[A-Fa-f0-9-]{36}$'; then
-        r="$(run_to 10 sqlite3 -readonly -separator "$US" "$QDB" \
+    # Check the whole value, not line by line: a newline in the flag would
+    # otherwise carry SQL past a grep that only looks at the first line.
+    case "$uuid" in ''|*[!A-Fa-f0-9-]*) uuid="" ;; esac
+    [ "${#uuid}" -eq 36 ] || uuid=""
+    if [ -n "$uuid" ] && [ -f "$QDB" ] && pcg_has sqlite3; then
+        r="$(run_to 10 sqlite3 $SQLITE_SAFE -readonly -separator "$US" "$QDB" \
             "SELECT COALESCE(LSQuarantineDataURLString,''), COALESCE(LSQuarantineOriginURLString,'') FROM LSQuarantineEvent WHERE LSQuarantineEventIdentifier = '$uuid' LIMIT 1;" 2>/dev/null)"
         if [ -n "$r" ]; then
             Q_FROM="${r%%"$US"*}"

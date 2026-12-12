@@ -246,10 +246,14 @@ act_remove_line() {
     local mode="$1"
     [ "$LINE_SET" = 1 ] && [ -n "$LINE" ] || fail "--line '<exact line>' is required"
     case "$LINE" in *$'\n'*) fail "--line must be a single line" ;; esac
-    local cur count id orig new after
-    cur="$(mktemp "${TMPDIR:-/tmp}/pcg-rm.XXXXXX")" || fail "mktemp failed"
-    new="$cur.new"
-    trap 'rm -f "$cur" "$new"' EXIT
+    local wd cur count id orig new after
+    # Both working files live in a private directory: a name derived from a
+    # mktemp file in shared /tmp can be created first by another user.
+    wd="$(mktemp -d "${TMPDIR:-/tmp}/pcg-rm.XXXXXX")" || fail "mktemp failed"
+    cur="$wd/cur"; new="$wd/new"
+    # Expand now: $wd is local and is gone by the time the EXIT trap runs.
+    # shellcheck disable=SC2064
+    trap "rm -rf -- $(printf '%q' "$wd")" EXIT
     if [ "$mode" = crontab ]; then
         pcg_has crontab || { out missing "crontab is not installed (cron package)."; exit 2; }
         crontab -l >"$cur" 2>/dev/null || fail "There is no crontab for $(id -un)."
@@ -273,6 +277,7 @@ act_remove_line() {
     [ -f "$FILE" ] || fail "File not found: $FILE"
     local abs
     abs="$(abspath "$FILE")" || fail "Cannot resolve $FILE"
+    [ -L "$abs" ] && fail "$abs is a symbolic link; run this on the file it points to."
     count="$(grep -cFx -- "$LINE" "$abs")"
     [ "$count" -gt 0 ] || fail "That exact line is not in $abs. Copy the 'line' value from the scan evidence exactly."
     if [ "$CONFIRMED" = 0 ]; then
@@ -284,6 +289,8 @@ act_remove_line() {
     id="$(pcg_new_id)"; orig="$BK/$id.orig"
     cp -p -- "$abs" "$orig" || fail "Could not back up $abs"
     grep -vFx -- "$LINE" "$abs" >"$new"
+    # A symlink swapped in here would send a root write somewhere else.
+    [ -L "$abs" ] && fail "$abs is now a symbolic link; not writing through it."
     cat -- "$new" >"$abs" || fail "Could not write $abs"
     after="$(sha_of "$abs")"
     pcg_backup_write "$id" type file-line file "$abs" orig "$orig" line "$LINE" after_sha "$after" '#count' "$count"
@@ -412,6 +419,7 @@ act_undo() {
             file="$(pcg_backup_get "$ID" file)"; orig="$(pcg_backup_get "$ID" orig)"; after="$(pcg_backup_get "$ID" after_sha)"
             [ -f "$orig" ] || fail "The saved copy $orig is missing."
             [ -w "$file" ] || [ ! -e "$file" ] || need_root
+            [ -L "$file" ] && fail "$file is now a symbolic link; not writing through it. The original is saved in $orig."
             if [ -e "$file" ] && [ "$(sha_of "$file")" != "$after" ]; then fail "$file changed after pc-guardian edited it; not overwriting. The original is saved in $orig."; fi
             cat -- "$orig" >"$file" || fail "Could not write $file"
             msg="Restored $file." ;;

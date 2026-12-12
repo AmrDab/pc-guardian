@@ -61,6 +61,12 @@ $findings = New-Object System.Collections.Generic.List[object]
 $skipped = New-Object System.Collections.Generic.List[string]
 $inventory = [ordered]@{}
 $remediate = 'remediate.ps1'
+# Q: quote a value from the scanned machine as a PowerShell single-quoted
+# string (doubling every kind of single quote), so a file, task or registry
+# name cannot break out of a suggested_fix command line.
+function Q([string]$Value) {
+    "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Value) + "'"
+}
 
 # ---------------------------------------------------------------- reference data
 $SysRoot = $env:SystemRoot
@@ -450,7 +456,7 @@ if ($Checks -contains 'processes') {
         if ($seen.ContainsKey($k)) { continue }; $seen[$k] = 1
         foreach ($i in (Get-FileIssues $p.ExecutablePath)) {
             $pids = @($procs | Where-Object { $_.ExecutablePath -eq $p.ExecutablePath } | ForEach-Object { $_.ProcessId })
-            Add-Finding 'processes' $i.S "Running: $($i.T)" $i.W "Stop: $remediate -Action StopProcess -ProcessId $($pids[0]); then quarantine: $remediate -Action Quarantine -Path '$($p.ExecutablePath)'" ([ordered]@{
+            Add-Finding 'processes' $i.S "Running: $($i.T)" $i.W "Stop: $remediate -Action StopProcess -ProcessId $($pids[0]); then quarantine: $remediate -Action Quarantine -Path $(Q ($p.ExecutablePath))" ([ordered]@{
                     pids = $pids; command_line = $p.CommandLine; file = (Get-FileFacts $p.ExecutablePath) })
         }
     }
@@ -466,7 +472,7 @@ if ($Checks -contains 'persistence') {
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run')
     foreach ($key in $runKeys) {
         foreach ($v in (Get-RegValues $key)) {
-            Test-Autostart $key $v.Name $v.Value "$remediate -Action DisableRegValue -RegPath '$key' -Name '$($v.Name)'"
+            Test-Autostart $key $v.Name $v.Value "$remediate -Action DisableRegValue -RegPath $(Q $key) -Name $(Q ($v.Name))"
         }
     }
 
@@ -477,9 +483,9 @@ if ($Checks -contains 'persistence') {
             $cmd = "`"$($f.FullName)`""
             if ($f.Extension -eq '.lnk') { $l = $sh.CreateShortcut($f.FullName); $cmd = "`"$($l.TargetPath)`" $($l.Arguments)".Trim() }
             elseif ($f.Extension -match '^\.(vbs|vbe|js|jse|wsf|hta|bat|cmd|ps1)$') {
-                Add-Finding 'persistence' 'medium' "Script '$($f.Name)' runs from the Startup folder" 'Scripts dropped into Startup run at every logon; a common malware trick.' "$remediate -Action Quarantine -Path '$($f.FullName)'" (Get-FileFacts $f.FullName)
+                Add-Finding 'persistence' 'medium' "Script '$($f.Name)' runs from the Startup folder" 'Scripts dropped into Startup run at every logon; a common malware trick.' "$remediate -Action Quarantine -Path $(Q ($f.FullName))" (Get-FileFacts $f.FullName)
             }
-            Test-Autostart "Startup folder: $dir" $f.Name $cmd "$remediate -Action Quarantine -Path '$($f.FullName)'"
+            Test-Autostart "Startup folder: $dir" $f.Name $cmd "$remediate -Action Quarantine -Path $(Q ($f.FullName))"
         }
     }
 
@@ -488,16 +494,16 @@ if ($Checks -contains 'persistence') {
         $msTask = $t.TaskPath -like '\Microsoft\*'
         foreach ($a in @($t.Actions | Where-Object { $_.Execute })) {
             $cmd = "$($a.Execute) $($a.Arguments)".Trim()
-            Test-Autostart "Scheduled task $($t.TaskPath)" $t.TaskName $cmd "$remediate -Action DisableTask -TaskName '$($t.TaskName)' -TaskPath '$($t.TaskPath)'" -Quiet:$msTask
+            Test-Autostart "Scheduled task $($t.TaskPath)" $t.TaskName $cmd "$remediate -Action DisableTask -TaskName $(Q ($t.TaskName)) -TaskPath $(Q ($t.TaskPath))" -Quiet:$msTask
         }
         if (-not $msTask -and $t.Settings.Hidden -and $t.State -ne 'Disabled') {
-            Add-Finding 'persistence' 'low' "Scheduled task '$($t.TaskName)' is marked hidden" 'Hidden tasks do not show in Task Scheduler by default. Some updaters use it; so does malware.' "$remediate -Action DisableTask -TaskName '$($t.TaskName)' -TaskPath '$($t.TaskPath)'" @{ actions = (($t.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ; ') }
+            Add-Finding 'persistence' 'low' "Scheduled task '$($t.TaskName)' is marked hidden" 'Hidden tasks do not show in Task Scheduler by default. Some updaters use it; so does malware.' "$remediate -Action DisableTask -TaskName $(Q ($t.TaskName)) -TaskPath $(Q ($t.TaskPath))" @{ actions = (($t.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ; ') }
         }
     }
 
     foreach ($s in @(Get-CimInstance Win32_Service)) {
         if (-not $s.PathName) { continue }
-        $fix = "$remediate -Action DisableService -Name '$($s.Name)'"
+        $fix = "$remediate -Action DisableService -Name $(Q ($s.Name))"
         $target = Resolve-CommandTarget $s.PathName
         $inSys = $target -and ($target -like "$SysRoot\*")
         if (-not $inSys) { Test-Autostart "Service ($($s.StartMode))" $s.Name $s.PathName $fix }
@@ -531,14 +537,14 @@ if ($Checks -contains 'persistence') {
             $signed = $p -and (Test-Path -LiteralPath $p) -and (Get-Sig $p).Status -eq 'Valid'
             $sev = if ($signed) { 'medium' } else { 'high' }
             $kp = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$($k.PSChildName)"
-            Add-Finding 'persistence' $sev "Launching '$($k.PSChildName)' is redirected to another program" 'An IFEO Debugger value hijacks a program: when you start it, the "debugger" runs instead. Tools like Process Explorer do this on purpose; malware does too (often on security tools).' "$remediate -Action DisableRegValue -RegPath '$kp' -Name Debugger" @{ program = $k.PSChildName; debugger = $dbg }
+            Add-Finding 'persistence' $sev "Launching '$($k.PSChildName)' is redirected to another program" 'An IFEO Debugger value hijacks a program: when you start it, the "debugger" runs instead. Tools like Process Explorer do this on purpose; malware does too (often on security tools).' "$remediate -Action DisableRegValue -RegPath $(Q $kp) -Name Debugger" @{ program = $k.PSChildName; debugger = $dbg }
         }
     }
 
     foreach ($wk in @('HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Windows', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\Windows')) {
         $w = Get-ItemProperty -LiteralPath $wk
         if ($w.AppInit_DLLs -and $w.LoadAppInit_DLLs -eq 1) {
-            Add-Finding 'persistence' 'high' 'AppInit_DLLs injects a DLL into every program' 'Legacy injection point abused by malware and adware; almost nothing legitimate uses it today.' "$remediate -Action DisableRegValue -RegPath '$wk' -Name AppInit_DLLs" @{ dlls = $w.AppInit_DLLs }
+            Add-Finding 'persistence' 'high' 'AppInit_DLLs injects a DLL into every program' 'Legacy injection point abused by malware and adware; almost nothing legitimate uses it today.' "$remediate -Action DisableRegValue -RegPath $(Q $wk) -Name AppInit_DLLs" @{ dlls = $w.AppInit_DLLs }
         }
     }
 
@@ -546,8 +552,8 @@ if ($Checks -contains 'persistence') {
     foreach ($ck in @('HKCU:\SOFTWARE\Microsoft\Command Processor', 'HKLM:\SOFTWARE\Microsoft\Command Processor', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Command Processor')) {
         $ar = (Get-ItemProperty -LiteralPath $ck).AutoRun
         if ($ar) {
-            Add-Finding 'persistence' 'medium' 'Command Prompt runs an extra command every time it starts (AutoRun)' 'Rarely set by normal software. Malware uses it to re-launch itself whenever any program opens cmd.exe.' "$remediate -Action DisableRegValue -RegPath '$ck' -Name AutoRun" @{ key = $ck; autorun = $ar }
-            Test-Autostart "cmd AutoRun ($ck)" 'AutoRun' $ar "$remediate -Action DisableRegValue -RegPath '$ck' -Name AutoRun" -NoInventory
+            Add-Finding 'persistence' 'medium' 'Command Prompt runs an extra command every time it starts (AutoRun)' 'Rarely set by normal software. Malware uses it to re-launch itself whenever any program opens cmd.exe.' "$remediate -Action DisableRegValue -RegPath $(Q $ck) -Name AutoRun" @{ key = $ck; autorun = $ar }
+            Test-Autostart "cmd AutoRun ($ck)" 'AutoRun' $ar "$remediate -Action DisableRegValue -RegPath $(Q $ck) -Name AutoRun" -NoInventory
         }
     }
 
@@ -564,7 +570,7 @@ if ($Checks -contains 'persistence') {
         $profInv.Add([pscustomobject]@{ path = $pf; size = $it.Length; modified = $it.LastWriteTime.ToString('s') })
         foreach ($r in $LolStrong) {
             if ($body -match $r.Rx) {
-                Add-Finding 'persistence' 'high' "PowerShell profile $($r.Why)" "This file runs every time PowerShell starts and it $($r.Why). Check the line yourself; legit profiles set aliases and prompts." "$remediate -Action Quarantine -Path '$pf'" ([ordered]@{ file = (Get-FileFacts $pf); matched = $Matches[0] })
+                Add-Finding 'persistence' 'high' "PowerShell profile $($r.Why)" "This file runs every time PowerShell starts and it $($r.Why). Check the line yourself; legit profiles set aliases and prompts." "$remediate -Action Quarantine -Path $(Q $pf)" ([ordered]@{ file = (Get-FileFacts $pf); matched = $Matches[0] })
                 break
             }
         }
@@ -575,7 +581,7 @@ if ($Checks -contains 'persistence') {
     foreach ($as in @('HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Active Setup\Installed Components')) {
         foreach ($k in @(Get-ChildItem -LiteralPath $as)) {
             $stub = $k.GetValue('StubPath')
-            if ($stub) { Test-Autostart 'Active Setup' "$($k.PSChildName) $($k.GetValue(''))".Trim() $stub "$remediate -Action DisableRegValue -RegPath '$as\$($k.PSChildName)' -Name StubPath" -Quiet }
+            if ($stub) { Test-Autostart 'Active Setup' "$($k.PSChildName) $($k.GetValue(''))".Trim() $stub "$remediate -Action DisableRegValue -RegPath $(Q "$as\$($k.PSChildName)") -Name StubPath" -Quiet }
         }
     }
 
@@ -584,7 +590,7 @@ if ($Checks -contains 'persistence') {
         $mon = $k.GetValue('MonitorProcess')
         if ($mon) {
             $kp = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SilentProcessExit\$($k.PSChildName)"
-            Add-Finding 'persistence' 'high' "A program runs whenever '$($k.PSChildName)' closes (SilentProcessExit)" 'This debugging hook is almost never used on home PCs and is a known stealthy persistence trick.' "$remediate -Action DisableRegValue -RegPath '$kp' -Name MonitorProcess" @{ program = $k.PSChildName; monitor = $mon }
+            Add-Finding 'persistence' 'high' "A program runs whenever '$($k.PSChildName)' closes (SilentProcessExit)" 'This debugging hook is almost never used on home PCs and is a known stealthy persistence trick.' "$remediate -Action DisableRegValue -RegPath $(Q $kp) -Name MonitorProcess" @{ program = $k.PSChildName; monitor = $mon }
         }
     }
 
@@ -703,7 +709,7 @@ if ($Checks -contains 'files' -or $Path) {
             Where-Object { $_.LastWriteTime -ge $r.Since -and $_.Extension -match '^\.(exe|scr|pif|com|bat|cmd|vbs|vbe|js|jse|wsf|hta|ps1|msi|dll|lnk|cpl|jar)$' -and -not (Test-CloudOnly $_) })
         foreach ($f in $files) {
             $k = $f.FullName.ToLowerInvariant(); if ($done.ContainsKey($k)) { continue }; $done[$k] = 1
-            $fix = "$remediate -Action Quarantine -Path '$($f.FullName)'"
+            $fix = "$remediate -Action Quarantine -Path $(Q ($f.FullName))"
             if ($f.Name -match '(?i)\.(pdf|docx?|xlsx?|pptx?|txt|rtf|jpe?g|png|gif|mp[34]|mov|zip|rar|7z|invoice|doc)\s*\.(exe|scr|com|pif|bat|cmd|vbs|js|lnk|hta|cpl)$') {
                 Add-Finding 'files' 'high' "Double file extension: '$($f.Name)'" 'Looks like a document or picture but is actually a program. Classic email/download trick.' $fix (Get-FileFacts $f.FullName); continue
             }
@@ -761,7 +767,7 @@ if ($Checks -contains 'browser') {
                 $exts.Add($e)
                 if (-not $fromStore) {
                     $sev = if ($allSites -or $risky.Count) { 'high' } else { 'medium' }
-                    Add-Finding 'browser' $sev "$($br.B) extension '$name' was not installed from the official store" 'Sideloaded extensions skip store review. Adware and session/crypto stealers install themselves this way.' "Remove it in $($br.B) > Extensions (id $($ed.Name)). To keep a copy: $remediate -Action Quarantine -Path '$($ed.FullName)'" $e
+                    Add-Finding 'browser' $sev "$($br.B) extension '$name' was not installed from the official store" 'Sideloaded extensions skip store review. Adware and session/crypto stealers install themselves this way.' "Remove it in $($br.B) > Extensions (id $($ed.Name)). To keep a copy: $remediate -Action Quarantine -Path $(Q ($ed.FullName))" $e
                 }
                 elseif ($allSites -and ($risky -match 'debugger|nativeMessaging|proxy|management')) {
                     Add-Finding 'browser' 'low' "$($br.B) extension '$name' can read all sites and has powerful permissions" "Permissions: $($risky -join ', '). Fine for well-known tools (password managers, ad blockers); worth checking for anything you don't recognise." "Remove it in $($br.B) > Extensions if unknown." $e
@@ -808,7 +814,7 @@ if ($Checks -contains 'browser') {
             $pk = "$($hive):\SOFTWARE\Policies\$pb"
             $vals = @(Get-RegValues "$pk\ExtensionInstallForcelist")
             if ($vals.Count) {
-                Add-Finding 'browser' $polSev "Browser extensions are force-installed by policy ($pb)" 'On a home PC nothing should force extensions; malware uses this policy so you cannot remove its extension. Normal on work-managed PCs.' "Review, then: $remediate -Action DisableRegValue -RegPath '$pk\ExtensionInstallForcelist' -Name '<value name>'" @{ key = "$pk\ExtensionInstallForcelist"; entries = $vals; domain_joined = $managed }
+                Add-Finding 'browser' $polSev "Browser extensions are force-installed by policy ($pb)" 'On a home PC nothing should force extensions; malware uses this policy so you cannot remove its extension. Normal on work-managed PCs.' "Review, then: $remediate -Action DisableRegValue -RegPath $(Q "$pk\ExtensionInstallForcelist") -Name '<value name>'" @{ key = "$pk\ExtensionInstallForcelist"; entries = $vals; domain_joined = $managed }
             }
             $p = Get-ItemProperty -LiteralPath $pk
             $forced = [ordered]@{}
@@ -816,7 +822,7 @@ if ($Checks -contains 'browser') {
             $startUrls = @(Get-RegValues "$pk\RestoreOnStartupURLs" | ForEach-Object { $_.Value })
             if ($startUrls.Count) { $forced.RestoreOnStartupURLs = $startUrls }
             if ($forced.Count) {
-                Add-Finding 'browser' $polSev "Browser homepage/search is locked by policy ($pb)" 'Hijackers use browser policies so the setting snaps back and is greyed out ("Managed by your organization"). Normal only on work PCs.' "Review, then remove the values under $pk with: $remediate -Action DisableRegValue -RegPath '$pk' -Name '<value name>'" ([ordered]@{ key = $pk; values = $forced; domain_joined = $managed })
+                Add-Finding 'browser' $polSev "Browser homepage/search is locked by policy ($pb)" 'Hijackers use browser policies so the setting snaps back and is greyed out ("Managed by your organization"). Normal only on work PCs.' "Review, then remove the values under $pk with: $remediate -Action DisableRegValue -RegPath $(Q $pk) -Name '<value name>'" ([ordered]@{ key = $pk; values = $forced; domain_joined = $managed })
             }
         }
     }
@@ -830,10 +836,10 @@ if ($Checks -contains 'browser') {
         $l = $sh2.CreateShortcut($lf.FullName)
         if ($l.TargetPath -notmatch $browserExe) { continue }
         if ($l.Arguments -match '(?i)--load-extension|--disable-extensions-except') {
-            Add-Finding 'browser' 'high' "Browser shortcut '$($lf.Name)' secretly loads an extension" 'The shortcut starts the browser with an extension folder that is not shown in the store. Info-stealers and adware do this.' "$remediate -Action Quarantine -Path '$($lf.FullName)'  (then re-pin the browser from the Start menu)" ([ordered]@{ shortcut = $lf.FullName; target = $l.TargetPath; arguments = $l.Arguments })
+            Add-Finding 'browser' 'high' "Browser shortcut '$($lf.Name)' secretly loads an extension" 'The shortcut starts the browser with an extension folder that is not shown in the store. Info-stealers and adware do this.' "$remediate -Action Quarantine -Path $(Q ($lf.FullName))  (then re-pin the browser from the Start menu)" ([ordered]@{ shortcut = $lf.FullName; target = $l.TargetPath; arguments = $l.Arguments })
         }
         elseif ($l.Arguments -match '(?i)https?://') {
-            Add-Finding 'browser' 'medium' "Browser shortcut '$($lf.Name)' always opens a web page" 'A website was added to the shortcut, so the browser opens it every time. Hijackers do this to force their page.' "$remediate -Action Quarantine -Path '$($lf.FullName)'  (then re-pin the browser from the Start menu)" ([ordered]@{ shortcut = $lf.FullName; target = $l.TargetPath; arguments = $l.Arguments })
+            Add-Finding 'browser' 'medium' "Browser shortcut '$($lf.Name)' always opens a web page" 'A website was added to the shortcut, so the browser opens it every time. Hijackers do this to force their page.' "$remediate -Action Quarantine -Path $(Q ($lf.FullName))  (then re-pin the browser from the Start menu)" ([ordered]@{ shortcut = $lf.FullName; target = $l.TargetPath; arguments = $l.Arguments })
         }
     }
     $seenLoad = @{}
@@ -857,7 +863,7 @@ if ($Checks -contains 'browser') {
         if (Test-Path -LiteralPath $uj) {
             $body = Get-Content -LiteralPath $uj -Raw
             if ($body -match '(?i)browser\.startup\.homepage|network\.proxy|browser\.search|keyword\.URL|xpinstall\.signatures\.required') {
-                Add-Finding 'browser' 'medium' 'Firefox user.js forces homepage, search, proxy or extension-signing settings' 'user.js re-applies settings at every start, so changes in Settings never stick. Privacy-hardening setups use it too (e.g. arkenfox).' "Review it; if unknown: $remediate -Action Quarantine -Path '$uj'" ([ordered]@{ file = $uj; lines = @($body -split "`r?`n" | Where-Object { $_ -match '(?i)homepage|proxy|search|keyword|xpinstall' } | Select-Object -First 10) })
+                Add-Finding 'browser' 'medium' 'Firefox user.js forces homepage, search, proxy or extension-signing settings' 'user.js re-applies settings at every start, so changes in Settings never stick. Privacy-hardening setups use it too (e.g. arkenfox).' "Review it; if unknown: $remediate -Action Quarantine -Path $(Q $uj)" ([ordered]@{ file = $uj; lines = @($body -split "`r?`n" | Where-Object { $_ -match '(?i)homepage|proxy|search|keyword|xpinstall' } | Select-Object -First 10) })
             }
         }
     }

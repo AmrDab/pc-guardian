@@ -231,6 +231,13 @@ rem --action undo --id "$PID1" --confirmed
 check "undo restores .bashrc exactly" cmp -s "$HOME/.bashrc" "$TMP/bashrc.orig"
 rem --action remove-profile-line --file "$HOME/.bashrc" --line "no such line"
 check "missing line is an error" [ "$(status_of "$J")" = error ]
+printf '%s\n' "$RC_LINE" >"$TMP/link-target"
+ln -s "$TMP/link-target" "$HOME/.profile-link"
+rem --action remove-profile-line --file "$HOME/.profile-link" --line "$RC_LINE" --confirmed
+check "remove-profile-line refuses a symlink" [ "$(status_of "$J")" = error ]
+check "symlink target left alone" grep -qxF -- "$RC_LINE" "$TMP/link-target"
+rm -f "$HOME/.profile-link"
+check "no stray pcg-rm temp files" bash -c '! ls "${TMPDIR:-/tmp}"/pcg-rm.* >/dev/null 2>&1'
 
 cp "$SR/etc/cron.d/sysupdate" "$TMP/cron.orig"
 rem --action remove-cron-line --file "$SR/etc/cron.d/sysupdate" --line "$CRON_LINE" --confirmed
