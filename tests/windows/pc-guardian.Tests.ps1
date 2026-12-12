@@ -39,6 +39,10 @@ Describe 'scan.ps1 -Path (fake samples)' {
         New-Stub (Join-Path $fx ('photo' + [char]0x202E + 'gpj.exe'))
         Set-Content -LiteralPath (Join-Path $fx 'update.hta') -Value '<html></html>'
         Set-Content -LiteralPath (Join-Path $fx 'notes.txt') -Value 'harmless'
+        # A name chosen to break out of a single-quoted suggested_fix.
+        $script:QuoteName = "o'neil'; Write-Output pwned; '" + [char]0x2019 + "x.pdf.exe"
+        New-Stub (Join-Path $fx $script:QuoteName)
+        $script:Fx = $fx
         $script:Report = Invoke-Script 'scan.ps1' @('-Path', $fx)
         $script:Titles = @($script:Report.findings | ForEach-Object { "$($_.severity)|$($_.title)" })
     }
@@ -59,6 +63,18 @@ Describe 'scan.ps1 -Path (fake samples)' {
             $f.title | Should -Not -BeNullOrEmpty
             $f.why | Should -Not -BeNullOrEmpty
         }
+    }
+    It 'quotes scanned names safely in suggested_fix' {
+        $f = $script:Report.findings | Where-Object { $_.title -match 'neil' } | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $tokens = $null; $errs = $null
+        $ast = [Management.Automation.Language.Parser]::ParseInput($f.suggested_fix, [ref]$tokens, [ref]$errs)
+        $errs.Count | Should -Be 0
+        $ast.EndBlock.Statements.Count | Should -Be 1
+        $cmd = @($ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true))
+        $cmd.Count | Should -Be 1
+        $path = $cmd[0].CommandElements | Where-Object { $_ -is [Management.Automation.Language.StringConstantExpressionAst] -and $_.Value -like '*neil*' }
+        $path.Value | Should -Be (Join-Path $script:Fx $script:QuoteName)
     }
     It 'records SHA-256 evidence for flagged files' {
         $f = $script:Report.findings | Where-Object { $_.title -match 'invoice.pdf.exe' } | Select-Object -First 1
